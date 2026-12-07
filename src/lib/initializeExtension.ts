@@ -1,7 +1,6 @@
-import { Config } from '../Config';
 import type { Settings } from '../models/Settings';
 import { defaultSettings } from '../models/Settings';
-import { fetchData } from './api/fetchData';
+import { sanitizeAgents } from './agents';
 import { isChromeStorage } from './storage';
 
 /**
@@ -64,31 +63,43 @@ export async function initializeExtension(
     });
   }
 
-  // Only get links if online features are enabled.
+  // Move stored agent settings onto the trusted agent list.
   if (isChromeStorage(storage)) {
-    storage.local.get('onlineFeatures', async (onlineFeatures) => {
-      if (onlineFeatures.onlineFeatures) {
-        const response = await fetchData(Config.endpoint.affiliateLinks);
-        if (response) {
-          storage.local.set({ affiliate: response.data });
-        } else {
-          console.error('Error retrieving data:', response);
-        }
+    storage.local.get(['myAgent', 'agentsInToolbar'], (r) => {
+      if (r.myAgent === undefined && r.agentsInToolbar === undefined) return;
+      const fixed = sanitizeAgents(r.myAgent, r.agentsInToolbar);
+      if (fixed.myAgent !== r.myAgent || JSON.stringify(fixed.agentsInToolbar) !== JSON.stringify(r.agentsInToolbar)) {
+        storage.local.set(fixed);
       }
+    });
+  }
+
+  // Build affiliate data from the user's custom referral refs (no external API call).
+  function buildAffiliateFromRefs(refs: Partial<Record<string, string>>) {
+    return Object.fromEntries(
+      Object.entries(refs)
+        .filter(([, url]) => typeof url === 'string' && url.trim() !== '')
+        .map(([agent, url]) => [
+          agent,
+          { signupRef: '', itemRef: '', signupLink: url },
+        ])
+    );
+  }
+
+  if (isChromeStorage(storage)) {
+    storage.local.get('customAffiliateRefs', (result) => {
+      const refs = result.customAffiliateRefs ?? {};
+      const affiliateData = buildAffiliateFromRefs(refs);
+      storage.local.set({ affiliate: affiliateData });
     });
   } else {
     storage.local
-      .get()
-      .then(async (onlineFeatures) => {
-        if (onlineFeatures.onlineFeatures) {
-          const response = await fetchData(Config.endpoint.affiliateLinks);
-          if (response) {
-            storage.local.set({ affiliate: response.data });
-          } else {
-            console.error('Error retrieving data:', response);
-          }
-        }
+      .get('customAffiliateRefs')
+      .then((result) => {
+        const refs = (result.customAffiliateRefs as Partial<Record<string, string>>) ?? {};
+        const affiliateData = buildAffiliateFromRefs(refs);
+        storage.local.set({ affiliate: affiliateData });
       })
-      .catch((error) => console.error('Error retrieving data:', error));
+      .catch((error) => console.error('Error reading custom affiliate refs:', error));
   }
 }

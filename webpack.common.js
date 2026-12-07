@@ -20,6 +20,8 @@ module.exports = {
     content_script: './src/content_script.ts',
     redirect: './src/redirect.ts',
     toolbar: './src/toolbar.ts',
+    superbuy_session: './src/superbuy_session.ts',
+    sidebar: './src/sidebar.ts',
   },
   mode: 'production',
   module: {

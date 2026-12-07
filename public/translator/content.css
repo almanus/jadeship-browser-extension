@@ -1,0 +1,79 @@
+#tbnt-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 80px;
+  z-index: 2147483647;
+  background: #fafafa;
+  color: #171717;
+  font: 600 13px/1 "Google Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  padding: 11px 18px;
+  border-radius: 999px;
+  cursor: pointer;
+  border: 1px solid #d4d4d4;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  user-select: none;
+  transition: transform 0.15s, background 0.2s;
+}
+
+#tbnt-fab:hover {
+  transform: scale(1.06);
+}
+
+#tbnt-fab.tbnt-busy {
+  background: #a3a3a3;
+  pointer-events: none;
+}
+
+#tbnt-fab.tbnt-error {
+  background: #f43f5e;
+  color: #fff;
+}
+
+/* ── Chat composer buttons (styled to sit among the site's own icons) ── */
+
+.tbnt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  vertical-align: middle;
+  color: inherit;
+  transition: opacity 0.15s, color 0.15s;
+}
+
+.tbnt-btn:hover {
+  opacity: 0.65;
+}
+
+.tbnt-btn svg {
+  display: block;
+  overflow: visible;
+}
+
+.tbnt-btn.tbnt-on {
+  color: #f0507a;
+  opacity: 1;
+}
+
+.tbnt-btn.tbnt-ok {
+  color: #2a9d3f;
+  opacity: 1;
+}
+
+.tbnt-btn.tbnt-err {
+  color: #d0021b;
+  opacity: 1;
+}
+
+.tbnt-btn.tbnt-busy {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* fallback bar, used only when no native toolbar was found */
+.tbnt-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 8px;
+}

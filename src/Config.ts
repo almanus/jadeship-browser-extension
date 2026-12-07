@@ -1,5 +1,5 @@
 export const Config = {
-  name: 'JadeShip.com',
+  name: 'Almanus',
   endpoint: {
     affiliateLinks: 'https://www.jadeship.com/api/agents/affiliate-links',
   },
@@ -9,17 +9,17 @@ export const Config = {
     qc: 'https://www.jadeship.com/api/quota-limited/extension/qc',
   },
   social: {
-    homepage: 'https://www.jadeship.com/?r=extension',
+    homepage: 'https://doppel.fit',
     bestAgent: 'https://www.jadeship.com/shipping-calculator?r=extension',
   },
   legal: {
     main: {
-      tos: 'https://www.jadship.com/tos',
-      privacy: 'https://www.jadship.com/privacy-policy',
+      tos: 'https://www.jadeship.com/tos',
+      privacy: 'https://www.jadeship.com/privacy-policy',
     },
     qc: {
-      tos: 'https://qc.photos/tos',
-      privacy: 'https://qc.photos/privacy',
+      tos: 'https://doppel.fit',
+      privacy: 'https://doppel.fit',
     },
   },
 };

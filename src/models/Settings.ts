@@ -28,6 +28,8 @@ export const settingNames: (keyof Settings)[] = [
   'stickyToolbar',
   'agentsInToolbar',
   'isDefault',
+  'customAffiliateRefs',
+  'theme',
 ];
 
 export type Settings = {
@@ -56,6 +58,8 @@ export type Settings = {
   stickyToolbar: boolean;
   isDefault: boolean;
   agentsInToolbar: Agent[];
+  customAffiliateRefs: Partial<Record<string, string>>;
+  theme: 'dark' | 'light';
 };
 
 export const defaultSettings: Settings = {
@@ -65,7 +69,7 @@ export const defaultSettings: Settings = {
   affiliateAppend: false,
   logoAgent: false,
   logoPlatform: true,
-  myAgent: 'cnfans',
+  myAgent: 'superbuy',
   taobaoLink: true,
   weidianLink: true,
   s1688Link: true,
@@ -82,5 +86,7 @@ export const defaultSettings: Settings = {
   showToolbar: true,
   stickyToolbar: true,
   isDefault: true,
-  agentsInToolbar: ['mulebuy', 'allchinabuy', 'hoobuy', 'sugargoo', 'acbuy'],
+  agentsInToolbar: ['superbuy', 'oopbuy', 'kakobuy', 'hipobuy'],
+  customAffiliateRefs: {},
+  theme: 'dark',
 };

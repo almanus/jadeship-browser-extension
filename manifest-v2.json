@@ -1,23 +1,38 @@
 {
   "manifest_version": 2,
-  "name": "JadeShip.com Extension",
-  "version": "0.0.0",
-  "description": "(formerly RepArchive Ext) Automatically convert all links on reddit and yupoo to your favorite shopping agent; enrich pages with price info and QC pics.",
+  "name": "Almanus Extension",
+  "version": "2.2.0",
+  "description": "Your all-in-one Taobao / Weidian / 1688 buying companion: stay logged in to Superbuy, built-in Taobao translator, link converter, QC photos via doppel.fit, currency, size and tracking tools.",
   "icons": {
-    "48": "public/icon.png"
+    "16": "public/icons/icon-16.png",
+    "32": "public/icons/icon-32.png",
+    "48": "public/icons/icon-48.png",
+    "128": "public/icons/icon-128.png"
   },
   "background": {
-    "scripts": ["build/js/background.js"],
+    "scripts": [
+      "build/js/background.js"
+    ],
     "persistent": true
   },
   "browser_action": {
-    "default_icon": "public/icon.png",
+    "default_icon": {
+      "16": "public/icons/icon-16.png",
+      "32": "public/icons/icon-32.png",
+      "48": "public/icons/icon-48.png",
+      "128": "public/icons/icon-128.png"
+    },
     "default_popup": "build/js/index.html"
   },
   "content_scripts": [
     {
-      "matches": ["*://*.reddit.com/*", "*://*.x.yupoo.com/*"],
-      "js": ["build/js/content_script.js"],
+      "matches": [
+        "*://*.reddit.com/*",
+        "*://*.x.yupoo.com/*"
+      ],
+      "js": [
+        "build/js/content_script.js"
+      ],
       "run_at": "document_end"
     },
     {
@@ -59,8 +74,90 @@
         "*://*.1688.com/*",
         "*://*.tmall.com/*"
       ],
-      "js": ["build/js/toolbar.js"],
+      "js": [
+        "build/js/toolbar.js"
+      ],
       "run_at": "document_end"
+    },
+    {
+      "matches": [
+        "*://*.taobao.com/*",
+        "*://*.tmall.com/*",
+        "*://*.goofish.com/*",
+        "*://*.1688.com/*",
+        "*://*.weidian.com/*"
+      ],
+      "js": [
+        "public/translator/dictionary.js",
+        "public/translator/dictionary-ext.js",
+        "public/translator/dictionary-xianyu.js",
+        "public/translator/dictionary-chat.js",
+        "public/translator/content.js",
+        "public/translator/chat.js"
+      ],
+      "css": [
+        "public/translator/content.css"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "*://*.superbuy.com/*"
+      ],
+      "js": [
+        "build/js/superbuy_session.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.wegobuy.com/*",
+        "*://*.superbuy.com/*",
+        "*://*.sugargoo.com/*",
+        "*://*.cssbuy.com/*",
+        "*://*.pandabuy.com/*",
+        "*://*.hagobuy.com/*",
+        "*://*.hegobuy.com/*",
+        "*://*.kameymall.com/*",
+        "*://*.ezbuycn.com/*",
+        "*://*.cnfans.com/*",
+        "*://*.hoobuy.com/*",
+        "*://*.allchinabuy.com/*",
+        "*://*.acbuy.com/*",
+        "*://*.mulebuy.com/*",
+        "*://*.eastmallbuy.com/*",
+        "*://*.hubbuycn.com/*",
+        "*://*.joyabuy.com/*",
+        "*://*.joyagoo.com/*",
+        "*://*.orientdig.com/*",
+        "*://*.oopbuy.com/*",
+        "*://*.lovegobuy.com/*",
+        "*://*.blikbuy.com/*",
+        "*://*.ponybuy.com/*",
+        "*://*.panglobalbuy.com/*",
+        "*://*.sifubuy.com/*",
+        "*://*.loongbuy.com/*",
+        "*://*.kakobuy.com/*",
+        "*://*.basetao.com/*",
+        "*://*.itaobuy.com/*",
+        "*://*.usfans.com/*",
+        "*://*.cnshopper.com/*",
+        "*://*.hipobuy.com/*",
+        "*://*.taobao.com/*",
+        "*://*.weidian.com/*",
+        "*://*.1688.com/*",
+        "*://*.tmall.com/*",
+        "*://*.doppel.fit/*",
+        "*://doppel.fit/*",
+        "*://*.findqc.com/*",
+        "*://findqc.com/*",
+        "*://*.x.yupoo.com/*"
+      ],
+      "js": [
+        "build/js/sidebar.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "permissions": [
@@ -101,11 +198,28 @@
     "*://*.cnshopper.com/*",
     "*://*.hipobuy.com/*",
     "https://*.reparchive.com/*",
-    "https://*.jadeship.com/*"
+    "https://*.jadeship.com/*",
+    "cookies",
+    "alarms",
+    "https://translate.googleapis.com/*",
+    "https://api.anthropic.com/*",
+    "https://api.openai.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.groq.com/*",
+    "https://openrouter.ai/*",
+    "https://open.er-api.com/*",
+    "https://doppel.fit/*",
+    "https://www.reddit.com/*",
+    "https://api.pullpush.io/*",
+    "https://findqc.com/*",
+    "https://www.jadeship.com/*",
+    "https://api.uufinds.com/*",
+    "https://www.uufinds.com/*"
   ],
   "web_accessible_resources": [
     "public/agent_logos/*",
-    "public/platform_logos/*"
+    "public/platform_logos/*",
+    "public/icons/*"
   ],
   "applications": {
     "gecko": {

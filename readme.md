@@ -1,4 +1,39 @@
-# JadeShip.com Extension
+# Almanus Extension (fork of the JadeShip.com Extension)
+
+> **This is a modified fork** of [cachho/jadeship-browser-extension](https://github.com/cachho/jadeship-browser-extension),
+> released under the same GPL-3.0 license. All credit for the original extension goes to its
+> author. The upstream readme follows below the line.
+
+## What this fork changes (v2.2.0)
+
+- Rebranded as **Almanus Extension**, with a new popup and toolbar UI and restyled CSS.
+- New popup tabs: **Saved** (wishlist), **Tools** (link converter, currency converter, size
+  charts, tracking links), **Settings**, and a **Dev** tab for testing each data source.
+- **Session keeper:** watches your shopping-agent login cookies and keeps the session alive.
+- **Insights:** QC-picture and Reddit-mention lookups (FindQC, Reddit).
+- **Translator:** a Taobao / Xianyu content script that translates pages and the DM chat
+  (including typing in English and sending Chinese).
+- Extra unit tests for the new modules.
+
+## Install
+
+### From a release (recommended)
+
+1. Download `almanus_extension_v2.2.zip` from the [Releases](../../releases) page and unzip it.
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick
+   the unzipped folder.
+
+### Build from source
+
+```bash
+npm install
+npm run build   # production build, output in dist/ and build/
+npm test        # jest unit tests
+```
+
+---
+
+# JadeShip.com Extension (upstream readme)
 
 Short summary: **Automatically convert all links on reddit and yupoo to your favorite shopping agent; enrich the page with online information and QC pics.**
 

@@ -1,6 +1,9 @@
 import { redirectListenerUrls } from './data/redirectListenerUrls';
 import { initializeExtension } from './lib/initializeExtension';
+import { startInsights } from './lib/insights/background';
+import { startSessionKeeper } from './lib/sessionKeeper';
 import { getStorage, isChromeStorage } from './lib/storage';
+import { startTranslatorProxy } from './lib/translatorProxy';
 
 /**
  * Adds a listener to listen for redirect events.
@@ -37,6 +40,11 @@ function addRedirectListener(isChrome: boolean) {
 }
 
 function main() {
+  // Keep Superbuy logged in + serve the built-in translator.
+  startSessionKeeper();
+  startTranslatorProxy();
+  startInsights();
+
   const storage = getStorage();
   initializeExtension(storage).finally(() => {
     addRedirectListener(isChromeStorage(storage));
