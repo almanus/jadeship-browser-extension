@@ -22,6 +22,7 @@
     dynamicMode: 'auto',   // 'off' | 'manual' | 'auto'
     backend: 'free',       // 'free' | 'claude' | 'gemini' | 'groq' | 'openrouter' | 'openai'
     apiKey: '',
+    geminiModel: 'gemini-3.5-flash-lite', // Gemini model id; editable in the popup so retired models can be swapped
     chatButtons: true,
     extraSites: true,      // also translate 1688.com / weidian.com (Almanus)
   };
@@ -253,7 +254,7 @@
       };
       extract = d => d.content?.[0]?.text;
     } else if (b === 'gemini') {
-      url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${settings.apiKey}`;
+      url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent((settings.geminiModel || '').trim() || 'gemini-3.5-flash-lite')}:generateContent?key=${settings.apiKey}`;
       options = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -544,7 +545,7 @@
     const wasEnabled = settings.enabled;
     for (const [k, { newValue }] of Object.entries(changes)) settings[k] = newValue;
     // Backend or key changed — give the LLM another chance.
-    if (changes.backend || changes.apiKey) {
+    if (changes.backend || changes.apiKey || changes.geminiModel) {
       fellBackToFree = false;
       chrome.storage.local.remove('tbLastError');
     }

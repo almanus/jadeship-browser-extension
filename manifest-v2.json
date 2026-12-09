@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Almanus Extension",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Your all-in-one Taobao / Weidian / 1688 buying companion: stay logged in to Superbuy, built-in Taobao translator, link converter, QC photos via doppel.fit, currency, size and tracking tools.",
   "icons": {
     "16": "public/icons/icon-16.png",

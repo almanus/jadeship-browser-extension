@@ -36,8 +36,10 @@ async function failure(res: Response, label: string): Promise<TestResult> {
   return { ok: false, message: `${label}: HTTP ${res.status}${detail ? ` — ${detail}` : ''}` };
 }
 
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+
 /** Round-trips one string so the popup can show a concrete reason (bad key, quota…). */
-async function testBackend(backend: string, apiKey: string): Promise<TestResult> {
+async function testBackend(backend: string, apiKey: string, model?: string): Promise<TestResult> {
   const label = LABELS[backend] || backend;
 
   if (backend === 'free') {
@@ -72,7 +74,7 @@ async function testBackend(backend: string, apiKey: string): Promise<TestResult>
     };
     extract = (d) => d.content?.[0]?.text;
   } else if (backend === 'gemini') {
-    url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+    url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model?.trim() || DEFAULT_GEMINI_MODEL)}:generateContent?key=${apiKey}`;
     options = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -120,7 +122,7 @@ export function startTranslatorProxy() {
     if (!msg) return false;
 
     if (msg.type === 'testBackend') {
-      testBackend(msg.backend, msg.apiKey)
+      testBackend(msg.backend, msg.apiKey, msg.model)
         .then(sendResponse)
         .catch((err) => sendResponse({ ok: false, message: err.message }));
       return true;

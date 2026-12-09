@@ -8,6 +8,7 @@ type TSettings = {
   dynamicMode: 'off' | 'manual' | 'auto';
   backend: string;
   apiKey: string;
+  geminiModel: string;
   chatButtons: boolean;
   extraSites: boolean;
 };
@@ -16,6 +17,7 @@ const DEFAULTS: TSettings = {
   dynamicMode: 'auto',
   backend: 'free',
   apiKey: '',
+  geminiModel: 'gemini-3.5-flash-lite',
   chatButtons: true,
   extraSites: true,
 };
@@ -61,6 +63,7 @@ const TranslateTab = () => {
       type: 'testBackend',
       backend: s.backend,
       apiKey: s.apiKey.trim(),
+      model: s.geminiModel.trim(),
     });
     if (res?.ok) {
       setTest({ state: 'ok', text: `Works — 你好 → ${res.sample}` });
@@ -122,6 +125,20 @@ const TranslateTab = () => {
                   onChange={(e) => setS({ ...s, apiKey: e.target.value })}
                   onBlur={() => update({ apiKey: s.apiKey.trim() })}
                 />
+              )}
+              {s.backend === 'gemini' && (
+                <>
+                  <input
+                    className="alm-input"
+                    style={{ marginTop: 8 }}
+                    type="text"
+                    placeholder="Model (gemini-3.5-flash-lite)"
+                    value={s.geminiModel}
+                    onChange={(e) => setS({ ...s, geminiModel: e.target.value })}
+                    onBlur={() => update({ geminiModel: s.geminiModel.trim() || DEFAULTS.geminiModel })}
+                  />
+                  <div className="alm-note">Model name used for Gemini. Change it if Google retires this one.</div>
+                </>
               )}
               <div className="alm-row-btns" style={{ marginTop: 10 }}>
                 <button className="alm-btn sm" onClick={runTest}>
