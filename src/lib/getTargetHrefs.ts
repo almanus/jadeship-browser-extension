@@ -40,6 +40,16 @@ export function getTargetHrefs(settings: Settings) {
     ]);
   }
 
+  // Older saved settings have no xianyuLink key: treat that as on.
+  if (settings.xianyuLink !== false) {
+    targetedHrefs = targetedHrefs.concat([
+      'goofish.com/item',
+      '2.taobao.com/item',
+      'idleFish',
+      'idle-fish',
+    ]);
+  }
+
   if (settings.agentLink) {
     targetedHrefs = targetedHrefs.concat([
       'wegobuy.com/en/page/buy',

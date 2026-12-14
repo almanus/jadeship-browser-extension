@@ -1,8 +1,8 @@
 {
   "manifest_version": 2,
   "name": "Almanus Extension",
-  "version": "2.2.1",
-  "description": "Your all-in-one Taobao / Weidian / 1688 buying companion: stay logged in to Superbuy, built-in Taobao translator, link converter, QC photos via doppel.fit, currency, size and tracking tools.",
+  "version": "2.3.0",
+  "description": "Taobao, Weidian, 1688 & Xianyu buying companion: agent links, QC photos, sales stats, Reddit mentions, translator, Superbuy login.",
   "icons": {
     "16": "public/icons/icon-16.png",
     "32": "public/icons/icon-32.png",
@@ -72,7 +72,8 @@
         "*://*.taobao.com/*",
         "*://*.weidian.com/*",
         "*://*.1688.com/*",
-        "*://*.tmall.com/*"
+        "*://*.tmall.com/*",
+        "*://*.goofish.com/*"
       ],
       "js": [
         "build/js/toolbar.js"
@@ -152,7 +153,8 @@
         "*://doppel.fit/*",
         "*://*.findqc.com/*",
         "*://findqc.com/*",
-        "*://*.x.yupoo.com/*"
+        "*://*.x.yupoo.com/*",
+        "*://*.goofish.com/*"
       ],
       "js": [
         "build/js/sidebar.js"

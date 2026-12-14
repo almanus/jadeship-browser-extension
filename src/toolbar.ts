@@ -8,6 +8,7 @@ import type { ItemStats } from './lib/insights/stats';
 import type { QcSite } from './lib/qcSites';
 import { QC_SITE_KEY, qcSiteLabel, qcUrl } from './lib/qcSites';
 import { kvGet } from './lib/tools/kv';
+import { parseXianyu, XIANYU_AGENTS, XIANYU_MODE_LABEL, xianyuAgentLink, xianyuSupport, xianyuUrl } from './lib/xianyu';
 import {
   addObserver,
   handleExceptionElements,
@@ -129,6 +130,10 @@ function injectStyles(theme: 'dark' | 'light') {
     }
     .almanus-btn-qc:hover { background: ${v.qcBg} !important; filter: brightness(1.15) !important; }
     .almanus-btn-stat { color: ${v.textSecondary} !important; }
+    .almanus-btn-muted { opacity: .55 !important; }
+    .almanus-note { font: 500 11px ${FONT} !important; color: ${v.textSecondary} !important; white-space: nowrap !important; margin: 0 6px !important; }
+    .almanus-tag { display: inline-flex !important; align-items: center !important; gap: 5px !important; padding: 4px 9px !important; border-radius: 999px !important;
+      background: rgba(255, 230, 15, 0.14) !important; color: ${v.textPrimary} !important; font: 600 11px ${FONT} !important; white-space: nowrap !important; }
     .almanus-btn-save { border-color: ${v.qcBorder} !important; }
     .almanus-btn-save .almanus-star { color: ${v.accent} !important; font-size: 14px !important; line-height: 1 !important; }
     .almanus-btn-saved { color: ${v.accent} !important; border-color: ${v.qcBorder} !important; background: ${v.qcBg} !important; }
@@ -532,10 +537,139 @@ const Inner = () => {
   return elem;
 };
 
+/** Xianyu / Goofish items: cn-links can't build these, and only some agents buy from Xianyu. */
+function xianyuToolbar(settings: Settings, id: string, body: HTMLBodyElement) {
+  const agent = detectAgent(window.location.href);
+  const mine = settings.myAgent;
+  const raw = xianyuUrl(id);
+  handleExceptionElements(agent);
+  const elem = BodyElement(settings, agent);
+  const inner = Inner();
+
+  const left = document.createElement('div');
+  left.style.display = 'flex';
+  left.style.alignItems = 'center';
+  left.style.flexShrink = '0';
+  left.style.gap = '4px';
+  const logo = document.createElement('a');
+  logo.className = 'almanus-logo';
+  logo.href = Config.social.homepage;
+  logo.target = '_blank';
+  logo.rel = 'noreferrer noopener';
+  logo.innerHTML = 'almanus<b>.</b>';
+  left.appendChild(logo);
+
+  const tag = document.createElement('span');
+  tag.className = 'almanus-tag';
+  tag.innerHTML = `${getPlatformImage('xianyu' as any)}<span>Xianyu</span>`;
+  tag.title = 'Second-hand listing on Xianyu (Goofish). One-off items have no QC photos or sales stats.';
+  left.appendChild(tag);
+
+  // Save
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.classList.add('almanus-btn', 'almanus-btn-save');
+  const paint = (on: boolean) => {
+    save.innerHTML = `<span class="almanus-star">${on ? '★' : '☆'}</span><span>${on ? 'Saved' : 'Save item'}</span>`;
+    save.classList.toggle('almanus-btn-saved', on);
+    save.title = on ? 'In your list: Almanus popup → Saved. Click to remove.' : 'Save to your list (Almanus popup → Saved)';
+  };
+  paint(false);
+  isWished('xianyu', id).then(paint).catch(() => {});
+  save.addEventListener('click', async (e) => {
+    e.preventDefault();
+    const title = (document.title || `Xianyu ${id}`).replace(/_闲鱼$/, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    const on = await toggleWish({ marketplace: 'xianyu', id, title, url: raw });
+    paint(on);
+    toast(on ? 'Saved to your Almanus list' : 'Removed from your list');
+  });
+  left.appendChild(save);
+
+  // Copy: your agent if it can buy from Xianyu, else the Goofish link
+  const mineHref = xianyuAgentLink(mine, id);
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.classList.add('almanus-btn');
+  const copyLabel = mineHref && mine !== 'raw' ? agentLabel(mine) : 'Goofish link';
+  copy.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg><span>Copy ${copyLabel}</span>`;
+  copy.addEventListener('click', async (e) => {
+    e.preventDefault();
+    try {
+      await navigator.clipboard.writeText(mineHref ?? raw);
+      toast('Link copied');
+    } catch {
+      toast('Could not copy');
+    }
+  });
+  left.appendChild(copy);
+
+  const divider = document.createElement('div');
+  divider.classList.add('almanus-divider');
+
+  // Agents that can buy from Xianyu: yours first, then the rest.
+  const links = document.createElement('div');
+  links.style.height = '100%';
+  links.style.display = 'flex';
+  links.style.alignItems = 'center';
+  links.style.flex = '1';
+  links.style.minWidth = '0';
+  links.style.overflowX = 'auto';
+  links.style.setProperty('scrollbar-width', 'none');
+  const order: string[] = [...XIANYU_AGENTS.filter((a) => a === mine), ...XIANYU_AGENTS.filter((a) => a !== mine)].filter((a) => a !== agent);
+  if (agent) order.push('raw');
+  order.forEach((a, idx) => {
+    const href = xianyuAgentLink(a, id);
+    if (!href) return;
+    const mode = a === 'raw' ? null : xianyuSupport(a);
+    const btn = document.createElement('a');
+    btn.href = href;
+    btn.target = '_blank';
+    btn.rel = 'noreferrer';
+    btn.classList.add('almanus-btn');
+    if (a === mine) btn.classList.add('almanus-btn-primary');
+    if (mode && mode !== 'direct' && a !== mine) btn.classList.add('almanus-btn-muted');
+    const name = a === 'raw' ? 'Goofish' : agentLabel(a);
+    btn.innerHTML = `${a === 'raw' ? getPlatformImage('xianyu' as any) : getImageAgent(a as Agent)}<span>${name}${mode === 'form' ? ' · form' : mode === 'login' ? ' · login' : ''}</span>`;
+    btn.title = a === 'raw' ? 'Open on Goofish (Xianyu web)' : `${agentLabel(a)} ${XIANYU_MODE_LABEL[mode!]} for Xianyu items`;
+    btn.style.animation = `almanus-fade-in 0.18s ease-out ${0.06 + idx * 0.035}s both`;
+    btn.style.flexShrink = '0';
+    links.appendChild(btn);
+  });
+  if (mine !== 'raw' && !xianyuSupport(mine)) {
+    const note = document.createElement('span');
+    note.className = 'almanus-note';
+    note.textContent = `${agentLabel(mine)} can't buy from Xianyu`;
+    links.appendChild(note);
+  }
+
+  const closeBtn = document.createElement('button');
+  closeBtn.classList.add('almanus-close-btn');
+  closeBtn.textContent = '✕';
+  closeBtn.addEventListener('click', () => {
+    elem.style.display = 'none';
+    undoExceptionElements(agent);
+  });
+
+  inner.append(left, divider, links, closeBtn);
+  elem.appendChild(inner);
+  elem.style.flexShrink = '0';
+  elem.style.width = '100%';
+  placeToolbar(settings, body, elem, agent);
+  return true;
+}
+
 async function toolbar() {
   const settings = await loadSettings();
 
   if (!settings?.showToolbar) return false;
+
+  const xianyuId = parseXianyu(window.location.href);
+  if (xianyuId) {
+    const b = document.querySelector('body');
+    if (!b) return false;
+    injectStyles(settings.theme ?? 'dark');
+    return xianyuToolbar(settings, xianyuId, b);
+  }
 
   const cnLinkResponse = CnLink.safeInstantiate(window.location.href);
   if (!cnLinkResponse.success) return null;
@@ -635,8 +769,9 @@ let running = false;
 let forceNext = false; // settings changed: rebuild even if the item is the same
 async function syncToolbar() {
   if (running) return;
-  const r = CnLink.safeInstantiate(window.location.href);
-  const key = r.success ? `${r.data.marketplace}:${r.data.id}` : '';
+  const xy = parseXianyu(window.location.href);
+  const r = xy ? null : CnLink.safeInstantiate(window.location.href);
+  const key = xy ? `xianyu:${xy}` : r?.success ? `${r.data.marketplace}:${r.data.id}` : '';
   if (key === shownFor && !forceNext) return;
   forceNext = false;
   running = true;

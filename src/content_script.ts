@@ -20,6 +20,8 @@ import { loadSettings } from './lib/loadSettings';
 import { getStorage } from './lib/storage';
 import type { Settings } from './models/Settings';
 import { settingNames } from './models/Settings';
+import { agentLabel } from './lib/agents';
+import { parseXianyu, xianyuAgentLink, xianyuUrl } from './lib/xianyu';
 
 async function main(settings: Settings) {
   // console.log("🚀🚀🚀🚀 Content Script Running 🚀🚀🚀🚀");
@@ -80,6 +82,25 @@ async function main(settings: Settings) {
 
     // Update html element
     elem.href = originalLink.href;
+
+    // Xianyu / Goofish: cn-links can't handle it, and only some agents can buy from Xianyu.
+    const xianyuId = parseXianyu(originalLink);
+    if (xianyuId) {
+      if (settings.xianyuLink === false) return false;
+      const target = xianyuAgentLink(selectedAgent, xianyuId);
+      if (settings.logoPlatform) elem.insertAdjacentHTML('beforebegin', getPlatformImage('xianyu' as any));
+      if (target && selectedAgent !== 'raw') {
+        if (settings.logoAgent) elem.insertAdjacentHTML('beforebegin', getImageAgent(selectedAgent));
+        elem.href = target;
+      } else {
+        elem.href = xianyuUrl(xianyuId);
+        if (selectedAgent !== 'raw') elem.title = `${agentLabel(selectedAgent)} can't buy from Xianyu, so this stays a Goofish link`;
+      }
+      if (elem.textContent && elem.textContent.startsWith('https://')) {
+        elem.textContent = target && selectedAgent !== 'raw' ? `${agentLabel(selectedAgent)} link (Xianyu)` : 'Xianyu link';
+      }
+      return true;
+    }
 
     // At this point we have an URL object that contains the marketplace link
 

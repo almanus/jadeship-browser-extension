@@ -50,7 +50,7 @@ const SettingsTab = ({ settings, update }: Props) => {
   const [devMode, setDevMode] = useKv<boolean>('almDevMode', false);
 
   const allLinksOn =
-    settings.taobaoLink && settings.weidianLink && settings.s1688Link && settings.tmallLink && settings.agentLink && settings.thirdPartyLink;
+    settings.taobaoLink && settings.weidianLink && settings.s1688Link && settings.tmallLink && settings.xianyuLink !== false && settings.agentLink && settings.thirdPartyLink;
   const inBar = settings.agentsInToolbar.filter(isTrusted) as Agent[];
 
   const pickAgent = (agent: AgentWithRaw) => {
@@ -74,7 +74,7 @@ const SettingsTab = ({ settings, update }: Props) => {
         </div>
         <div className="alm-note">
           Links on Reddit, Yupoo and shopping sites open with <b>{agentLabel(settings.myAgent)}</b>. Open pages update right away; links already
-          converted on Reddit update after a refresh. Only agents listed on both doppel.fit and FindQC are offered.
+          converted on Reddit update after a refresh. Only agents listed on both doppel.fit and FindQC are offered. For Xianyu (second-hand) items, Superbuy and CSSBuy open the item directly.
         </div>
       </Card>
 
@@ -143,13 +143,19 @@ const SettingsTab = ({ settings, update }: Props) => {
           checked={allLinksOn}
           onChange={() => {
             const v = !allLinksOn;
-            update({ taobaoLink: v, weidianLink: v, s1688Link: v, tmallLink: v, agentLink: v, thirdPartyLink: v });
+            update({ taobaoLink: v, weidianLink: v, s1688Link: v, tmallLink: v, xianyuLink: v, agentLink: v, thirdPartyLink: v });
           }}
         />
         <Row title="Taobao" checked={settings.taobaoLink} onChange={() => update({ taobaoLink: !settings.taobaoLink })} />
         <Row title="Weidian" checked={settings.weidianLink} onChange={() => update({ weidianLink: !settings.weidianLink })} />
         <Row title="1688" checked={settings.s1688Link} onChange={() => update({ s1688Link: !settings.s1688Link })} />
         <Row title="Tmall" checked={settings.tmallLink} onChange={() => update({ tmallLink: !settings.tmallLink })} />
+        <Row
+          title="Xianyu (Goofish)"
+          sub="Second-hand. Converted only for agents that can buy it: Superbuy, CSSBuy (KakoBuy, LoongBuy via order form)"
+          checked={settings.xianyuLink !== false}
+          onChange={() => update({ xianyuLink: settings.xianyuLink === false })}
+        />
         <Row title="Other agents’ links" checked={settings.agentLink} onChange={() => update({ agentLink: !settings.agentLink })} />
         <Row title="Yupoo" checked={settings.thirdPartyLink} onChange={() => update({ thirdPartyLink: !settings.thirdPartyLink })} />
       </Card>

@@ -1,5 +1,6 @@
 import { CnLink } from 'cn-links';
 
+import { parseXianyu } from '../xianyu';
 import { normMarketplace } from './keys';
 import type { ItemRef } from './types';
 
@@ -46,6 +47,12 @@ export function detectFromUrl(href: string): PageContext | null {
     return { item: null, seller: host.split('.')[0], site: 'yupoo' };
   }
 
+  const xy = parseXianyu(url);
+  if (xy) {
+    const onXianyu = /(^|\.)(goofish|xianyu)\.com$/.test(host) || /taobao\.com$/.test(host);
+    return { item: { marketplace: 'xianyu', id: xy }, site: onXianyu ? 'marketplace' : 'agent' };
+  }
+
   const item = fromCnLink(href);
   if (!item) return null;
   const site = /(taobao|tmall|weidian|1688)\.com$/.test(host) ? 'marketplace' : 'agent';
@@ -56,6 +63,8 @@ export function detectFromUrl(href: string): PageContext | null {
 export function findItemLinkOnPage(doc: Document): ItemRef | null {
   const anchors = Array.from(doc.querySelectorAll<HTMLAnchorElement>('a[href]')).slice(0, 400);
   for (const a of anchors) {
+    const xy = parseXianyu(a.href);
+    if (xy) return { marketplace: 'xianyu', id: xy };
     if (!/(taobao|tmall|weidian|1688)\.com/.test(a.href)) continue;
     const item = fromCnLink(a.href);
     if (item) return item;

@@ -7,6 +7,7 @@ export const settingNames: (keyof Settings)[] = [
   'weidianLink',
   's1688Link',
   'tmallLink',
+  'xianyuLink',
   'agentLink',
   'thirdPartyLink',
   'logoAgent',
@@ -44,6 +45,8 @@ export type Settings = {
   weidianLink: boolean;
   s1688Link: boolean;
   tmallLink: boolean;
+  /** Convert Xianyu / Goofish links (only to agents that can buy from Xianyu) */
+  xianyuLink: boolean;
   onlineFeatures: boolean;
   onlineFeaturesQcPhotos: boolean;
   showThumbnail: boolean;
@@ -74,6 +77,7 @@ export const defaultSettings: Settings = {
   weidianLink: true,
   s1688Link: true,
   tmallLink: true,
+  xianyuLink: true,
   onlineFeatures: true,
   onlineFeaturesQcPhotos: true,
   showThumbnail: true,

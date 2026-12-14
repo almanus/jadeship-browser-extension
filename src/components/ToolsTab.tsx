@@ -5,6 +5,7 @@ import { agentLabel, TRUSTED_AGENTS } from '../lib/agents';
 import type { QcSite } from '../lib/qcSites';
 import { QC_SITE_KEY, qcSiteLabel, qcUrl } from '../lib/qcSites';
 import { parseLink, trackingUrls } from '../lib/tools/convertLink';
+import { XIANYU_AGENTS, xianyuSupport } from '../lib/xianyu';
 import { convert, CURRENCIES, fmt, getRates, type Rates } from '../lib/tools/currency';
 import { kvGet, kvSet } from '../lib/tools/kv';
 import { CLOTHES_ROWS, SHOE_ROWS } from '../lib/tools/sizes';
@@ -42,12 +43,22 @@ const LinkConverter = ({ settings, toast }: Props & { toast: (m: string) => void
     }
   }, []);
 
+  const isXianyu = parsed?.marketplace === 'xianyu';
   const chips: AgentWithRaw[] = useMemo(() => {
+    // Xianyu: only agents that can buy from it.
+    if (isXianyu) return ['raw', ...(XIANYU_AGENTS as AgentWithRaw[])];
     const set = new Set<AgentWithRaw>(['raw', settings.myAgent, ...settings.agentsInToolbar]);
     return Array.from(set);
-  }, [settings]);
+  }, [settings, isXianyu]);
 
-  const href = parsed?.as(target);
+  // Your agent can't buy from Xianyu: switch to the first one that can.
+  useEffect(() => {
+    if (isXianyu && target !== 'raw' && !xianyuSupport(target)) setTarget('superbuy');
+    if (!isXianyu) setTarget(settings.myAgent);
+  }, [isXianyu]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const href = parsed?.as(target) ?? null;
+  const platformName = isXianyu ? 'Goofish' : parsed?.marketplace;
 
   return (
     <>
@@ -65,7 +76,7 @@ const LinkConverter = ({ settings, toast }: Props & { toast: (m: string) => void
               setInput(e.target.value);
               setFromTab(false);
             }}
-            placeholder="Paste a Taobao, Weidian, 1688 or agent link"
+            placeholder="Paste a Taobao, Weidian, 1688, Xianyu or agent link"
             spellCheck={false}
           />
           {input && (
@@ -95,10 +106,12 @@ const LinkConverter = ({ settings, toast }: Props & { toast: (m: string) => void
           <div className="alm-chips" style={{ marginBottom: 12 }}>
             {chips.map((a) => (
               <button key={a} className={`alm-chip${a === target ? ' active' : ''}`} onClick={() => setTarget(a)}>
-                {a === 'raw' ? parsed.marketplace : agentLabel(a)}
+                {a === 'raw' ? platformName : agentLabel(a)}
+                {isXianyu && xianyuSupport(a) === 'form' ? ' · form' : ''}
+                {isXianyu && xianyuSupport(a) === 'login' ? ' · login' : ''}
               </button>
             ))}
-            <select
+            {!isXianyu && <select
               className="alm-chip"
               style={{ background: 'transparent', maxWidth: 90 }}
               value=""
@@ -111,11 +124,17 @@ const LinkConverter = ({ settings, toast }: Props & { toast: (m: string) => void
                   {agentLabel(a)}
                 </option>
               ))}
-            </select>
+            </select>}
           </div>
+          {isXianyu && (
+            <div className="alm-note" style={{ marginTop: -4, marginBottom: 10 }}>
+              Xianyu is second-hand: only Superbuy and CSSBuy open the item directly. KakoBuy and LoongBuy open an order form with the link filled in.
+              {settings.myAgent !== 'raw' && !xianyuSupport(settings.myAgent) ? ` ${agentLabel(settings.myAgent)} can't buy from Xianyu.` : ''}
+            </div>
+          )}
           <div className="alm-row-btns">
             <button className="alm-btn primary" onClick={() => openTab(href)}>
-              Open in {target === 'raw' ? parsed.marketplace : agentLabel(target)} <Arrow />
+              Open in {target === 'raw' ? platformName : agentLabel(target)} <Arrow />
             </button>
             <button
               className="alm-btn"
@@ -126,13 +145,15 @@ const LinkConverter = ({ settings, toast }: Props & { toast: (m: string) => void
             >
               Copy
             </button>
-            <button className="alm-btn" onClick={() => openTab(qcUrl(qcSite, { marketplace: parsed.marketplace, id: parsed.id }))} title={`QC photos on ${qcSiteLabel(qcSite)}`}>
-              QC photos
-            </button>
+            {!isXianyu && (
+              <button className="alm-btn" onClick={() => openTab(qcUrl(qcSite, { marketplace: parsed.marketplace, id: parsed.id }))} title={`QC photos on ${qcSiteLabel(qcSite)}`}>
+                QC photos
+              </button>
+            )}
             <button
               className="alm-btn"
               onClick={async () => {
-                const raw = parsed.as('raw');
+                const raw = parsed.as('raw') ?? '';
                 const saved = await toggleWish({
                   marketplace: parsed.marketplace,
                   id: parsed.id,

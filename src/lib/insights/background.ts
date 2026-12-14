@@ -61,7 +61,11 @@ export function withKarma(res: MentionResult | null, karma: Mention[] | undefine
   return { ...base, mentions: [...base.mentions, ...extra].sort((a, b) => b.created - a.created) };
 }
 
+/** Sales / QC databases only cover Taobao, Weidian and 1688 (not second-hand Xianyu). */
+export const hasShopData = (item: ItemRef) => ['taobao', 'tmall', 'weidian', '1688'].includes(item.marketplace);
+
 async function uufindsIdFor(item: ItemRef, force = false): Promise<string | undefined> {
+  if (!hasShopData(item)) return undefined;
   try {
     return (await getJadeshipItem(item, force))?.uufindsId;
   } catch {
@@ -78,7 +82,7 @@ export async function getInsights(req: InsightsRequest): Promise<InsightsRespons
     sellerName ? mentions(sellerName, force, 15) : Promise.resolve(null),
     req.seller || findqc?.seller?.name ? getFindqcSeller(req.seller || findqc!.seller!.name) : Promise.resolve(null),
     req.item ? uufindsIdFor(req.item, force) : Promise.resolve(undefined),
-    req.item ? getUufindsSummary(req.item, force).catch(() => null) : Promise.resolve(null),
+    req.item && hasShopData(req.item) ? getUufindsSummary(req.item, force).catch(() => null) : Promise.resolve(null),
   ]);
   const videos = uufId ? await getUufindsVideos(uufId, force).catch(() => []) : [];
   const item = withKarma(itemRes, findqc?.karmaMentions);
@@ -89,7 +93,7 @@ export async function getInsights(req: InsightsRequest): Promise<InsightsRespons
     findqc,
     findqcSeller,
     media,
-    qcMore: req.item ? { photos: uufSummary?.qcPhotos || undefined, videos: videos.length || undefined, uufindsId: uufId } : undefined,
+    qcMore: req.item && hasShopData(req.item) ? { photos: uufSummary?.qcPhotos || undefined, videos: videos.length || undefined, uufindsId: uufId } : undefined,
   };
 }
 

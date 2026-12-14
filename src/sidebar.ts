@@ -21,6 +21,7 @@ import { agentLabel } from './lib/agents';
 import type { QcSite } from './lib/qcSites';
 import { QC_SITE_KEY, qcSiteLabel, qcUrl } from './lib/qcSites';
 import { kvGet, kvOnChange, kvSet } from './lib/tools/kv';
+import { parseXianyu, XIANYU_AGENTS, xianyuAgentLink, xianyuSupport, xianyuUrl } from './lib/xianyu';
 import type { WishItem } from './lib/tools/wishlist';
 import { getWishlist, isWished, toggleWish } from './lib/tools/wishlist';
 
@@ -84,6 +85,7 @@ const RAW: Record<string, (id: string) => string> = {
   tmall: (id) => `https://detail.tmall.com/item.htm?id=${id}`,
   '1688': (id) => `https://detail.1688.com/offer/${id}.html`,
   weidian: (id) => `https://weidian.com/item.html?itemID=${id}`,
+  xianyu: (id) => xianyuUrl(id),
 };
 
 function cnLinkFor(item: ItemRef): CnLink | null {
@@ -360,6 +362,7 @@ type Actions = {
 };
 
 function agentLink(item: ItemRef, agent: AgentWithRaw): string | null {
+  if (item.marketplace === 'xianyu') return xianyuAgentLink(agent, item.id);
   const cn = cnLinkFor(item);
   if (!cn) return null;
   try {
@@ -374,7 +377,7 @@ function renderHome(s: State, actions: Actions): Node[] {
   out.push(
     h('div', { class: 'hero' }, [
       h('h2', {}, ['Shop China. Pay ', h('em', { text: 'smarter.' })]),
-      h('p', { text: 'Paste a Taobao, Weidian, 1688 or agent link to check Reddit, QC and FindQC.' }),
+      h('p', { text: 'Paste a Taobao, Weidian, 1688, Xianyu or agent link to check Reddit, QC and FindQC.' }),
     ])
   );
 
@@ -382,14 +385,16 @@ function renderHome(s: State, actions: Actions): Node[] {
   const check = async () => {
     const value = input.value.trim();
     if (!value) return;
+    const xy = parseXianyu(value);
     const r = CnLink.safeInstantiate(value);
-    const ok = r.success && ['taobao', 'tmall', 'weidian', '1688'].includes(String((r.data as any).marketplace));
+    const ok = !!xy || (r.success && ['taobao', 'tmall', 'weidian', '1688'].includes(String((r.data as any).marketplace)));
     if (!ok) {
-      s.lookup = { input: value, item: null, data: null, error: 'That is not a Taobao, Tmall, Weidian, 1688 or agent product link.' };
+      s.lookup = { input: value, item: null, data: null, error: 'That is not a Taobao, Tmall, Weidian, 1688, Xianyu or agent product link.' };
       actions.redraw();
       return;
     }
-    const item = { marketplace: String((r.data as any).marketplace), id: String((r.data as any).id) };
+    const d = r.success ? (r.data as any) : null;
+    const item = xy ? { marketplace: 'xianyu', id: xy } : { marketplace: String(d?.marketplace), id: String(d?.id) };
     s.lookup = { input: value, item, data: null };
     actions.redraw();
     const data = await send<InsightsResponse>({ type: 'alm:insights', item });
@@ -410,7 +415,7 @@ function renderHome(s: State, actions: Actions): Node[] {
     card.append(
       h('div', { class: 'actions', style: { marginTop: '10px' } }, [
         buy ? link(buy, [s.agent === 'raw' ? 'Open item' : `Buy on ${agentLabel(s.agent)}`], 'pill cta') : null,
-        link(qcUrl(s.qcSite, item, lk.data?.qcMore?.uufindsId), [`QC on ${qcSiteLabel(s.qcSite)}`], 'pill'),
+        item.marketplace === 'xianyu' ? null : link(qcUrl(s.qcSite, item, lk.data?.qcMore?.uufindsId), [`QC on ${qcSiteLabel(s.qcSite)}`], 'pill'),
       ]),
       h('div', { class: 'sec', text: `On Reddit${lk.data?.item ? ` · ${lk.data.item.mentions.length}` : ''}` }),
       mentionList(lk.data?.item, 3, 'No Reddit posts or comments mention this item id yet.', item.id, { loading: !lk.data, retry: check })
@@ -544,20 +549,45 @@ function renderBody(s: State, actions: Actions) {
 
   if (s.failed && !item) out.push(retryBox('Almanus could not load data for this page.', retry));
 
+  const isXianyu = item?.marketplace === 'xianyu';
   if (item) {
-    const cn = cnLinkFor(item);
     const acts = h('div', { class: 'actions' });
-    if (cn && s.agent && !location.hostname.includes(String(s.agent))) {
-      try {
-        acts.append(link(cn.as(s.agent, undefined, '27').href, [s.agent === 'raw' ? 'Open item' : `Buy on ${agentLabel(s.agent)}`], 'pill cta'));
-      } catch {
-        /* agent can't build this link */
-      }
+    if (s.agent && !location.hostname.includes(String(s.agent))) {
+      const buy = agentLink(item, s.agent);
+      if (buy) acts.append(link(buy, [s.agent === 'raw' ? 'Open item' : `Buy on ${agentLabel(s.agent)}`], 'pill cta'));
     }
-    const qcHost = s.qcSite === 'doppel' ? 'doppel' : s.qcSite === 'findqc' ? 'findqc' : '';
-    if (ctx.site !== qcHost || !qcHost) acts.append(link(qcUrl(s.qcSite, item, data?.qcMore?.uufindsId), [`QC on ${qcSiteLabel(s.qcSite)}`], 'pill'));
+    if (isXianyu) {
+      // Your agent can't buy from Xianyu: offer the ones that can.
+      if (!xianyuSupport(s.agent)) {
+        for (const a of XIANYU_AGENTS.filter((x) => xianyuSupport(x) === 'direct')) {
+          acts.append(link(xianyuAgentLink(a, item.id)!, [`Buy on ${agentLabel(a)}`], 'pill'));
+        }
+      }
+      if (!/goofish\.com$/.test(location.hostname)) acts.append(link(xianyuUrl(item.id), ['Open on Goofish'], 'pill'));
+    } else {
+      const qcHost = s.qcSite === 'doppel' ? 'doppel' : s.qcSite === 'findqc' ? 'findqc' : '';
+      if (ctx.site !== qcHost || !qcHost) acts.append(link(qcUrl(s.qcSite, item, data?.qcMore?.uufindsId), [`QC on ${qcSiteLabel(s.qcSite)}`], 'pill'));
+    }
     out.push(acts);
     out.push(saveBox(s, actions, item));
+    if (isXianyu) {
+      out.push(
+        h('div', { class: 'card' }, [
+          h('div', { class: 'card-h' }, [h('h3', { text: 'Xianyu item' }), h('span', { class: 'sp' })]),
+          h('p', {
+            class: 'intel',
+            text: 'Second-hand listing: each one is a single item, so there are no QC photos or sales stats. Ask your agent for photos before you pay.',
+          }),
+          h('div', { class: 'sec', text: 'Agents that can buy it' }),
+          ...XIANYU_AGENTS.map((a) =>
+            link(xianyuAgentLink(a, item.id)!, [
+              h('span', { class: 't', text: agentLabel(a) }),
+              h('span', { class: 'k', text: xianyuSupport(a) === 'direct' ? 'opens the item' : xianyuSupport(a) === 'form' ? 'order form' : 'needs login' }),
+            ], 'row')
+          ),
+        ])
+      );
+    }
 
     // 1. Reddit mentions (Reddit + PullPush archive + FindQC karma), newest first
     out.push(
@@ -574,7 +604,7 @@ function renderBody(s: State, actions: Actions) {
     );
 
     // 2. QC videos, 3. QC photos (not on doppel.fit / FindQC, which already show their own)
-    if (!onQcSite) {
+    if (!onQcSite && !isXianyu) {
       const media = data?.media ?? [];
       const videos = media.filter((m) => m.type === 'video');
       const photos = media.filter((m) => m.type === 'image');
@@ -663,7 +693,7 @@ function renderBody(s: State, actions: Actions) {
       );
     }
     out.push(card);
-  } else if (item && ctx.site !== 'findqc') {
+  } else if (item && !isXianyu && ctx.site !== 'findqc') {
     out.push(
       h('div', { class: 'promo' }, [
         h('h4', {}, ['FindQC ', h('em', { text: 'intel.' })]),
