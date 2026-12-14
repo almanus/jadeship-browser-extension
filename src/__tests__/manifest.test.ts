@@ -29,3 +29,11 @@ describe('Agents', () => {
     });
   });
 });
+
+describe('Logos', () => {
+  it('can load agent and platform logos on every site a content script runs on', () => {
+    const logoMatches = manifest.web_accessible_resources[0].matches;
+    const sites = new Set(manifest.content_scripts.flatMap((c) => c.matches));
+    sites.forEach((site) => expect(logoMatches).toContain(site));
+  });
+});

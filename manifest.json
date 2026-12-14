@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Almanus Extension",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "description": "Taobao, Weidian, 1688 & Xianyu buying companion: agent links, QC photos, sales stats, Reddit mentions, translator, Superbuy login.",
   "icons": {
     "16": "public/icons/icon-16.png",
@@ -62,7 +62,12 @@
         "*://*.taobao.com/*",
         "*://*.weidian.com/*",
         "*://*.1688.com/*",
-        "*://*.tmall.com/*"
+        "*://*.tmall.com/*",
+        "*://*.goofish.com/*",
+        "*://*.doppel.fit/*",
+        "*://doppel.fit/*",
+        "*://*.findqc.com/*",
+        "*://findqc.com/*"
       ]
     },
     {
@@ -261,7 +266,8 @@
     "https://findqc.com/*",
     "https://www.jadeship.com/*",
     "https://api.uufinds.com/*",
-    "https://www.uufinds.com/*"
+    "https://www.uufinds.com/*",
+    "https://cc.zhihuiapi.top/*"
   ],
   "permissions": [
     "storage",
@@ -269,5 +275,8 @@
     "scripting",
     "cookies",
     "alarms"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
   ]
 }

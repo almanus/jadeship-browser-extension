@@ -20,8 +20,12 @@
   const DEFAULTS = {
     enabled: true,
     dynamicMode: 'auto',   // 'off' | 'manual' | 'auto'
-    backend: 'free',       // 'free' | 'claude' | 'gemini' | 'groq' | 'openrouter' | 'openai'
+    backend: 'free',       // 'free' | 'claude' | 'gemini' | 'groq' | 'openrouter' | 'openai' | 'custom'
     apiKey: '',
+    // Custom OpenAI-compatible endpoint (default: Zhihui API). Own key so switching engines keeps both.
+    customBaseUrl: 'https://cc.zhihuiapi.top',
+    customApiKey: '',
+    customModel: '',
     geminiModel: 'gemini-3.5-flash-lite', // Gemini model id; editable in the popup so retired models can be swapped
     chatButtons: true,
     extraSites: true,      // also translate 1688.com / weidian.com (Almanus)
@@ -219,8 +223,21 @@
 
   const PROVIDER_LABEL = {
     claude: 'Claude', gemini: 'Gemini', groq: 'Groq',
-    openrouter: 'OpenRouter', openai: 'OpenAI', free: 'Google MT',
+    openrouter: 'OpenRouter', openai: 'OpenAI', custom: 'Custom endpoint', free: 'Google MT',
   };
+
+  // Same rules as src/lib/customEndpoint.ts normalizeBase().
+  function customBase() {
+    const raw = String(settings.customBaseUrl || '').trim() || 'https://cc.zhihuiapi.top';
+    try {
+      const u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`);
+      if (u.protocol !== 'https:') return null;
+      const path = u.pathname.replace(/\/+$/, '').replace(/\/(chat\/completions|models)$/, '').replace(/\/v1$/, '');
+      return u.origin + path;
+    } catch {
+      return null;
+    }
+  }
 
   function recordError(message) {
     settings.lastErrorText = message;
@@ -231,6 +248,7 @@
 
   async function translateBatchLLM(texts, dir) {
     const provider = PROVIDER_LABEL[settings.backend] || settings.backend;
+    if (settings.backend === 'custom') return translateBatchCustom(texts, dir, provider);
     if (!settings.apiKey) {
       throw new Error(`${provider}: no API key set — add one in the extension popup, or switch the translator to "Google MT (free, no key)"`);
     }
@@ -305,6 +323,50 @@
       throw new Error(`${provider}: returned ${arr.length} translations for ${texts.length} strings`);
     }
     return arr.map(String);
+  }
+
+  function llmPrompt(texts, dir) {
+    return dir === 'en2zh'
+      ? `Translate these messages into natural, polite Simplified Chinese as a customer would write to a seller on Taobao. Keep product names, model numbers and measurements as-is. Return ONLY a JSON array of ${texts.length} strings in the same order, no other text.\n\n${JSON.stringify(texts)}`
+      : `Translate these Chinese e-commerce strings (Taobao/Xianyu product titles, options, seller chat messages) to natural, concise English. Keep brand names, model numbers and measurements as-is. Return ONLY a JSON array of ${texts.length} strings in the same order, no other text.\n\n${JSON.stringify(texts)}`;
+  }
+
+  function parseJsonArray(text, n, provider) {
+    if (!text) throw new Error(`${provider}: empty response`);
+    const jsonMatch = String(text).match(/\[[\s\S]*\]/);
+    if (!jsonMatch) throw new Error(`${provider}: response was not a JSON array`);
+    const arr = JSON.parse(jsonMatch[0]);
+    if (!Array.isArray(arr) || arr.length !== n) {
+      throw new Error(`${provider}: returned ${arr.length} translations for ${n} strings`);
+    }
+    return arr.map(String);
+  }
+
+  // Custom OpenAI-compatible endpoint (Zhihui API by default).
+  async function translateBatchCustom(texts, dir, provider) {
+    const base = customBase();
+    if (!base) throw new Error(`${provider}: the endpoint must be an https:// URL`);
+    if (!settings.customApiKey) throw new Error(`${provider}: no API key set — add one in the extension popup`);
+    if (!settings.customModel) throw new Error(`${provider}: no model picked — choose one in the extension popup`);
+    const label = `${provider} (${settings.customModel})`;
+    const post = (completionTokens) => bgFetch(`${base}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${settings.customApiKey}` },
+      body: JSON.stringify({
+        model: settings.customModel,
+        messages: [{ role: 'user', content: llmPrompt(texts, dir) }],
+        ...(completionTokens ? { max_completion_tokens: 4000 } : { max_tokens: 4000 }),
+      }),
+    });
+    let res = await post(false);
+    // Some OpenAI-style models only take max_completion_tokens.
+    if (res && res.status === 400 && /max_completion_tokens|max_tokens.*(not supported|unsupported)/i.test(res.body || '')) {
+      res = await post(true);
+    }
+    if (!res || !res.ok) throw new Error(describeFailure(label, res));
+    const data = JSON.parse(res.body);
+    if (data.error) throw new Error(`${label}: ${data.error.message || 'API error'}`);
+    return parseJsonArray(data.choices?.[0]?.message?.content, texts.length, label);
   }
 
   // Public: translate arbitrary strings. Uses + fills the cache.
@@ -545,7 +607,7 @@
     const wasEnabled = settings.enabled;
     for (const [k, { newValue }] of Object.entries(changes)) settings[k] = newValue;
     // Backend or key changed — give the LLM another chance.
-    if (changes.backend || changes.apiKey || changes.geminiModel) {
+    if (changes.backend || changes.apiKey || changes.geminiModel || changes.customBaseUrl || changes.customApiKey || changes.customModel) {
       fellBackToFree = false;
       chrome.storage.local.remove('tbLastError');
     }

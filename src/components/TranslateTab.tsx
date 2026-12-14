@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
+import { DEFAULT_CUSTOM_BASE, normalizeBase, pickDefaultModel, ZHIHUI_HOST } from '../lib/customEndpoint';
 import { kvGet, kvSet } from '../lib/tools/kv';
 import { Card, Row, send } from './ui';
 
@@ -9,6 +10,9 @@ type TSettings = {
   backend: string;
   apiKey: string;
   geminiModel: string;
+  customBaseUrl: string;
+  customApiKey: string;
+  customModel: string;
   chatButtons: boolean;
   extraSites: boolean;
 };
@@ -18,6 +22,9 @@ const DEFAULTS: TSettings = {
   backend: 'free',
   apiKey: '',
   geminiModel: 'gemini-3.5-flash-lite',
+  customBaseUrl: DEFAULT_CUSTOM_BASE,
+  customApiKey: '',
+  customModel: '',
   chatButtons: true,
   extraSites: true,
 };
@@ -29,7 +36,10 @@ const BACKENDS: [string, string][] = [
   ['groq', 'Groq (free tier)'],
   ['openrouter', 'OpenRouter (free tier)'],
   ['openai', 'OpenAI (API key)'],
+  ['custom', 'Zhihui API / custom endpoint (API key)'],
 ];
+
+type Models = { state: 'idle' | 'busy' | 'ok' | 'bad'; list: string[]; note: string };
 
 const MODES: [TSettings['dynamicMode'], string, string][] = [
   ['auto', 'Auto', 'Translate titles, options and reviews as you scroll'],
@@ -41,6 +51,7 @@ const TranslateTab = () => {
   const [s, setS] = useState<TSettings>(DEFAULTS);
   const [test, setTest] = useState<{ state: 'idle' | 'busy' | 'ok' | 'bad'; text: string }>({ state: 'idle', text: '' });
   const [lastError, setLastError] = useState('');
+  const [models, setModels] = useState<Models>({ state: 'idle', list: [], note: '' });
 
   useEffect(() => {
     kvGet(DEFAULTS as unknown as Record<string, unknown>, 'sync').then((r) => setS(r as unknown as TSettings));
@@ -53,8 +64,51 @@ const TranslateTab = () => {
     kvSet(patch, 'sync');
   };
 
+  const isCustom = s.backend === 'custom';
+
+  /** Fills the model picker from the endpoint (your key's models, else its public list). */
+  const loadModels = useCallback(async (cur: TSettings, askPermission = false) => {
+    const base = normalizeBase(cur.customBaseUrl);
+    if (!base) {
+      setModels({ state: 'bad', list: [], note: 'The endpoint must be an https:// URL' });
+      return;
+    }
+    const host = new URL(base).hostname;
+    if (askPermission && host !== ZHIHUI_HOST && chrome.permissions?.request) {
+      // Other hosts need permission to be reached from shopping pages; must run in the click.
+      await chrome.permissions.request({ origins: [`https://${host}/*`] }).catch(() => false);
+    }
+    setModels((m) => ({ ...m, state: 'busy', note: 'Loading models…' }));
+    const res = await send<{ ok: boolean; models: string[]; source?: string; message?: string }>({
+      type: 'listModels',
+      baseUrl: base,
+      apiKey: cur.customApiKey.trim(),
+    });
+    if (!res?.ok || !res.models.length) {
+      setModels({ state: 'bad', list: [], note: res?.message || 'Could not load models' });
+      return;
+    }
+    const note =
+      res.message ??
+      (res.source === 'key' ? `${res.models.length} models available to your key` : `${res.models.length} models (public list; add your key to see yours)`);
+    setModels({ state: 'ok', list: res.models, note });
+    if (!cur.customModel || !res.models.includes(cur.customModel)) {
+      const pick = pickDefaultModel(res.models);
+      setS((prev) => ({ ...prev, customModel: pick }));
+      kvSet({ customModel: pick }, 'sync');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isCustom && models.state === 'idle') loadModels(s);
+  }, [isCustom, s, models.state, loadModels]);
+
   const runTest = async () => {
-    if (s.backend !== 'free' && !s.apiKey.trim()) {
+    if (isCustom && !s.customApiKey.trim()) {
+      setTest({ state: 'bad', text: 'Add your API key first' });
+      return;
+    }
+    if (!isCustom && s.backend !== 'free' && !s.apiKey.trim()) {
       setTest({ state: 'bad', text: 'Add an API key first' });
       return;
     }
@@ -62,8 +116,9 @@ const TranslateTab = () => {
     const res = await send<{ ok: boolean; sample?: string; message?: string }>({
       type: 'testBackend',
       backend: s.backend,
-      apiKey: s.apiKey.trim(),
-      model: s.geminiModel.trim(),
+      apiKey: isCustom ? s.customApiKey.trim() : s.apiKey.trim(),
+      model: isCustom ? s.customModel : s.geminiModel.trim(),
+      baseUrl: s.customBaseUrl,
     });
     if (res?.ok) {
       setTest({ state: 'ok', text: `Works — 你好 → ${res.sample}` });
@@ -115,7 +170,61 @@ const TranslateTab = () => {
                   </option>
                 ))}
               </select>
-              {s.backend !== 'free' && (
+              {isCustom && (
+                <>
+                  <input
+                    className="alm-input"
+                    style={{ marginTop: 8 }}
+                    type="url"
+                    placeholder={DEFAULT_CUSTOM_BASE}
+                    value={s.customBaseUrl}
+                    onChange={(e) => setS({ ...s, customBaseUrl: e.target.value })}
+                    onBlur={() => {
+                      const base = normalizeBase(s.customBaseUrl) ?? s.customBaseUrl.trim();
+                      update({ customBaseUrl: base });
+                      loadModels({ ...s, customBaseUrl: base });
+                    }}
+                  />
+                  <input
+                    className="alm-input"
+                    style={{ marginTop: 8 }}
+                    type="password"
+                    placeholder="API key (sk-…)"
+                    value={s.customApiKey}
+                    onChange={(e) => setS({ ...s, customApiKey: e.target.value })}
+                    onBlur={() => {
+                      update({ customApiKey: s.customApiKey.trim() });
+                      loadModels({ ...s, customApiKey: s.customApiKey.trim() });
+                    }}
+                  />
+                  <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                    <select
+                      className="alm-select"
+                      style={{ flex: 1, minWidth: 0 }}
+                      value={s.customModel}
+                      disabled={!models.list.length && !s.customModel}
+                      onChange={(e) => update({ customModel: e.target.value })}
+                    >
+                      {!models.list.length && <option value={s.customModel}>{s.customModel || 'No models loaded'}</option>}
+                      {models.list.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                    <button className="alm-btn sm" disabled={models.state === 'busy'} onClick={() => loadModels(s, true)} title="Fetch the model list again">
+                      {models.state === 'busy' ? '…' : '↻'}
+                    </button>
+                  </div>
+                  {models.note && (
+                    <div className="alm-note" style={{ color: models.state === 'bad' ? 'var(--bad)' : undefined }}>
+                      {models.note}
+                    </div>
+                  )}
+                  <div className="alm-note">Any OpenAI-compatible API works. Fast models (Haiku, Flash, mini) translate quickest and cheapest.</div>
+                </>
+              )}
+              {s.backend !== 'free' && !isCustom && (
                 <input
                   className="alm-input"
                   style={{ marginTop: 8 }}
