@@ -2,6 +2,7 @@ import type { Agent, AgentWithRaw } from 'cn-links';
 import React, { useEffect, useState } from 'react';
 
 import { agentLabel, isTrusted, TRUSTED_AGENTS } from '../lib/agents';
+import { SUPERBUY_PARTNER_CODE } from '../lib/referral';
 import type { QcSite } from '../lib/qcSites';
 import { QC_SITES, QC_SITE_KEY } from '../lib/qcSites';
 import { kvGet, kvSet } from '../lib/tools/kv';
@@ -190,7 +191,7 @@ const SettingsTab = ({ settings, update }: Props) => {
       </Card>
 
       <Card
-        title="My referral links"
+        title="Referral links"
         right={
           <button className="alm-btn sm" onClick={() => setRefsOpen(!refsOpen)}>
             {refsOpen ? 'Hide' : 'Edit'}
@@ -199,13 +200,18 @@ const SettingsTab = ({ settings, update }: Props) => {
       >
         {refsOpen ? (
           <>
-            <Row title="Use my referral links" checked={settings.affiliateProgram} onChange={() => update({ affiliateProgram: !settings.affiliateProgram })} />
+            <Row
+              title="Use referral links"
+              sub={`New Superbuy accounts get the Almanus code (${SUPERBUY_PARTNER_CODE}), unless you already have one`}
+              checked={settings.affiliateProgram}
+              onChange={() => update({ affiliateProgram: !settings.affiliateProgram })}
+            />
             {TRUSTED_AGENTS.map((a) => (
               <div key={a} style={{ marginTop: 8 }}>
                 <div className="alm-label">{agentLabel(a)}</div>
                 <input
                   className="alm-input"
-                  placeholder={`${agentLabel(a)} referral link`}
+                  placeholder={a === 'superbuy' ? `Default: Almanus code (${SUPERBUY_PARTNER_CODE})` : `${agentLabel(a)} referral link`}
                   value={(settings.customAffiliateRefs ?? {})[a] ?? ''}
                   onChange={(e) => update({ customAffiliateRefs: { ...(settings.customAffiliateRefs ?? {}), [a]: e.target.value } })}
                 />
@@ -213,7 +219,11 @@ const SettingsTab = ({ settings, update }: Props) => {
             ))}
           </>
         ) : (
-          <div className="alm-sub">Sign-ups through converted links use your own referral link.</div>
+          <div className="alm-sub">
+            {settings.affiliateProgram
+              ? `Signing up on Superbuy adds the Almanus referral code (${SUPERBUY_PARTNER_CODE}) if you don't have one yet. It never replaces a code you already have.`
+              : 'Referral links are off.'}
+          </div>
         )}
       </Card>
 

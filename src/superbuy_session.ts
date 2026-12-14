@@ -6,6 +6,8 @@
  * localStorage (sb-user-tier). Guests have `notLogin: 1` / `userTier: "guest"`.
  */
 
+import { partnerCodeFrom, readCookie, SUPERBUY_INVITE_COOKIE, SUPERBUY_PARTNER_CODE, superbuyReferralTarget } from './lib/referral';
+
 const WAKE_AFTER_MS = 20 * 60 * 1000; // tab hidden for 20+ minutes counts as "idle"
 const GUEST_GRACE_MS = 25 * 1000; // page may still be loading the user, don't report "guest" too early
 const RELOAD_GUARD_KEY = 'almanus_wake_reload';
@@ -96,4 +98,42 @@ function main() {
   });
 }
 
+/**
+ * Sign-up pages get the Almanus partner code when the user has no referral yet
+ * (Settings → Referral links → "Use referral links" turns this off).
+ */
+const REFERRAL_GUARD_KEY = 'almanus_ref_redirect';
+function referralWatch() {
+  let lastHref = '';
+  const run = () => {
+    if (window.location.href === lastHref) return;
+    lastHref = window.location.href;
+    try {
+      chrome.storage.local.get({ affiliateProgram: true, customAffiliateRefs: {} }, (r) => {
+        if (chrome.runtime.lastError || r.affiliateProgram === false) return;
+        const code = partnerCodeFrom(r.customAffiliateRefs?.superbuy) ?? SUPERBUY_PARTNER_CODE;
+        const target = superbuyReferralTarget(new URL(window.location.href), readCookie(document.cookie, SUPERBUY_INVITE_COOKIE), code);
+        if (!target) return;
+        // Never loop: at most one redirect a minute per tab.
+        const last = Number(sessionStorage.getItem(REFERRAL_GUARD_KEY) || 0);
+        if (Date.now() - last < 60_000) return;
+        sessionStorage.setItem(REFERRAL_GUARD_KEY, String(Date.now()));
+        window.location.replace(target);
+      });
+    } catch {
+      /* extension reloaded */
+    }
+  };
+  run();
+  // Superbuy switches between login and sign-up without reloading.
+  const t = window.setInterval(() => {
+    try {
+      run();
+    } catch {
+      window.clearInterval(t);
+    }
+  }, 800);
+}
+
 main();
+referralWatch();

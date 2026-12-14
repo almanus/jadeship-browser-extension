@@ -22,7 +22,8 @@ function redirect() {
 
       // Agent related
       const agent = detectAgent(window.location.href);
-      if (!agent) {
+      // Superbuy (and its old wegobuy domain) is handled by superbuy_session.ts.
+      if (!agent || agent === 'superbuy' || agent === 'wegobuy') {
         return null;
       }
 
@@ -40,7 +41,7 @@ function redirect() {
 
       // Switch between agents that use url parameters and those who use url paths
       if (
-        affiliate.signupLink &&
+        affiliate?.signupLink &&
         affiliate.signupLink !== window.location.href
       ) {
         window.location.replace(affiliate.signupLink);

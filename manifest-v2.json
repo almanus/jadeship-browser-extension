@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Almanus Extension",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Taobao, Weidian, 1688 & Xianyu buying companion: agent links, QC photos, sales stats, Reddit mentions, translator, Superbuy login.",
   "icons": {
     "16": "public/icons/icon-16.png",
