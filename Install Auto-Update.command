@@ -1,7 +1,7 @@
 #!/bin/bash
 # Double-click to enable one-click and automatic updates for this extension.
 # Registers updater/host.sh as a native messaging host for every installed Chromium browser
-# (Chrome, Brave, Edge, Arc, Vivaldi, Chromium, Opera). Undo: run it with --uninstall.
+# (Chrome, Brave, Edge, Arc, Vivaldi, Chromium, Opera, Thorium). Undo: run it with --uninstall.
 set -e
 DIR="$(cd "$(dirname "$0")" && pwd -P)"
 HOMEPAGE=$(sed -n 's/.*"homepage_url"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$DIR/manifest.json" | head -1)
@@ -19,7 +19,7 @@ done
 
 SUPPORT="$HOME/Library/Application Support"
 BROWSERS=("Google/Chrome" "Google/Chrome Beta" "Google/Chrome Canary" "Chromium" "BraveSoftware/Brave-Browser"
-          "Microsoft Edge" "Arc/User Data" "Vivaldi" "com.operasoftware.Opera")
+          "Microsoft Edge" "Arc/User Data" "Vivaldi" "com.operasoftware.Opera" "Thorium")
 
 if [ "$1" = "--uninstall" ]; then
   for b in "${BROWSERS[@]}"; do rm -f "$SUPPORT/$b/NativeMessagingHosts/$HOST.json"; done

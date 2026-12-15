@@ -31,7 +31,7 @@ and when you open the popup); **Settings → Updates** shows your version and a 
 For **one-click and automatic updates**, double-click once in the extension folder:
 **`Install Auto-Update (Windows).bat`** on Windows, or **`Install Auto-Update.command`** on a Mac
 (if macOS blocks it: right-click → Open). Then reload the extension in `chrome://extensions`.
-It registers a small helper (`updater/`) with Chrome, Edge, Brave and Chromium (Mac: also Arc,
+It registers a small helper (`updater/`) with Chrome, Edge, Brave and Chromium (Mac: also Arc, Thorium,
 Vivaldi, Opera); no admin rights needed. The helper only downloads this repo's own
 `chromium.zip` release, copies it over the extension folder and reloads the extension. Don't move
 the folder afterwards, or run the installer again. Remove it with `-Uninstall` (Windows) or
