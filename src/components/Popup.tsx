@@ -11,6 +11,7 @@ import SavedTab from './SavedTab';
 import SettingsTab from './SettingsTab';
 import ToolsTab from './ToolsTab';
 import TranslateTab from './TranslateTab';
+import { UpdateBanner } from './Updates';
 
 type Tab = 'tools' | 'saved' | 'translate' | 'settings' | 'dev';
 
@@ -27,12 +28,23 @@ const Popup = () => {
   // with defaults while loading (this used to reset "My agent").
   useEffect(() => {
     const apply = (data: Partial<Settings>) => {
-      const merged = { ...defaultSettings, ...data, isDefault: false } as Settings;
-      setSettings({ ...merged, ...sanitizeAgents(merged.myAgent, merged.agentsInToolbar) });
+      const merged = {
+        ...defaultSettings,
+        ...data,
+        isDefault: false,
+      } as Settings;
+      setSettings({
+        ...merged,
+        ...sanitizeAgents(merged.myAgent, merged.agentsInToolbar),
+      });
       setLoaded(true);
     };
-    if (isChromeStorage(storage)) storage.local.get(settingNames, (d) => apply(d as Partial<Settings>));
-    else if (storage) storage.local.get(settingNames).then((d) => apply(d as Partial<Settings>));
+    if (isChromeStorage(storage))
+      storage.local.get(settingNames, (d) => apply(d as Partial<Settings>));
+    else if (storage)
+      storage.local
+        .get(settingNames)
+        .then((d) => apply(d as Partial<Settings>));
     else setLoaded(true);
   }, []);
 
@@ -64,14 +76,22 @@ const Popup = () => {
   return (
     <div className="alm-root" data-theme={theme}>
       <div className="alm-header">
-        <a className="alm-logo" href="https://doppel.fit" target="_blank" rel="noreferrer" title="doppel.fit">
+        <a
+          className="alm-logo"
+          href="https://doppel.fit"
+          target="_blank"
+          rel="noreferrer"
+          title="doppel.fit"
+        >
           almanus<b>.</b>
         </a>
         <div className="alm-head-actions">
           <button
             className="alm-icon-btn"
             title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
-            onClick={() => update({ theme: theme === 'dark' ? 'light' : 'dark' })}
+            onClick={() =>
+              update({ theme: theme === 'dark' ? 'light' : 'dark' })
+            }
           >
             {theme === 'dark' ? '☀' : '☾'}
           </button>
@@ -80,20 +100,33 @@ const Popup = () => {
 
       <div className="alm-tabs" role="tablist">
         {tabs.map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={current === id} className={`alm-tab${current === id ? ' active' : ''}`} onClick={() => setTab(id)}>
+          <button
+            key={id}
+            role="tab"
+            aria-selected={current === id}
+            className={`alm-tab${current === id ? ' active' : ''}`}
+            onClick={() => setTab(id)}
+          >
             {label}
-            {id === 'saved' && saved > 0 && <span className="alm-badge">{saved}</span>}
+            {id === 'saved' && saved > 0 && (
+              <span className="alm-badge">{saved}</span>
+            )}
           </button>
         ))}
       </div>
 
       <div className="alm-body">
+        <UpdateBanner />
         {!loaded ? null : (
           <>
             {current === 'tools' && <ToolsTab settings={settings} />}
-            {current === 'saved' && <SavedTab settings={settings} onCount={setSaved} />}
+            {current === 'saved' && (
+              <SavedTab settings={settings} onCount={setSaved} />
+            )}
             {current === 'translate' && <TranslateTab />}
-            {current === 'settings' && <SettingsTab settings={settings} update={update} />}
+            {current === 'settings' && (
+              <SettingsTab settings={settings} update={update} />
+            )}
             {current === 'dev' && <DevTab />}
           </>
         )}

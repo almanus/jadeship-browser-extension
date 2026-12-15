@@ -71,10 +71,12 @@ const SessionTab = () => {
             disabled={busy}
             onClick={async () => {
               setBusy(true);
-              const r = await send<{ extended: number }>({ type: 'sb:persistNow' });
+              const r = await send<{ extended: number }>({ type: 'sb:persistNow', force: true });
               await load();
               setBusy(false);
-              show(r ? `Saved ${r.extended} cookie${r.extended === 1 ? '' : 's'}` : 'Could not reach Superbuy');
+              if (!r) show('Could not reach the extension');
+              else if (!r.extended) show('No Superbuy login cookies found. Log in first');
+              else show(`Saved ${r.extended} login cookie${r.extended === 1 ? '' : 's'} for 180 days`);
             }}
           >
             Save session now

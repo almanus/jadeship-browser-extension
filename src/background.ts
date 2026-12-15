@@ -4,6 +4,7 @@ import { startInsights } from './lib/insights/background';
 import { startSessionKeeper } from './lib/sessionKeeper';
 import { getStorage, isChromeStorage } from './lib/storage';
 import { startTranslatorProxy } from './lib/translatorProxy';
+import { startUpdater } from './lib/updater';
 
 /**
  * Adds a listener to listen for redirect events.
@@ -44,6 +45,7 @@ function main() {
   startSessionKeeper();
   startTranslatorProxy();
   startInsights();
+  startUpdater();
 
   const storage = getStorage();
   initializeExtension(storage).finally(() => {

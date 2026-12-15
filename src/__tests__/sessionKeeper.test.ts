@@ -1,4 +1,7 @@
-import { startSessionKeeper } from '../lib/sessionKeeper';
+import {
+  persistAllSuperbuyCookies,
+  startSessionKeeper,
+} from '../lib/sessionKeeper';
 
 type Cookie = Partial<chrome.cookies.Cookie> & { name: string; domain: string };
 
@@ -15,26 +18,47 @@ function setup(localStore: Record<string, unknown> = {}) {
       onInstalled: { addListener: jest.fn() },
       onMessage: { addListener: jest.fn() },
     },
-    alarms: { create: jest.fn(), get: jest.fn(), onAlarm: { addListener: jest.fn() } },
+    alarms: {
+      create: jest.fn(),
+      get: jest.fn(),
+      onAlarm: { addListener: jest.fn() },
+    },
     storage: {
       local: {
-        get: (keys: any, cb: (r: any) => void) => cb({ ...keys, ...localStore }),
+        get: (keys: any, cb: (r: any) => void) =>
+          cb({ ...keys, ...localStore }),
         set: (_v: any, cb?: () => void) => cb?.(),
       },
     },
     cookies: {
       getAll: jest.fn(async () => []),
       set,
-      onChanged: { addListener: (fn: any) => (onChanged = fn) },
+      onChanged: {
+        addListener: (fn: any) => {
+          onChanged = fn;
+        },
+      },
     },
   };
   startSessionKeeper();
   const fire = async (cookie: Cookie, removed = false) => {
     onChanged({
       removed,
-      cookie: { path: '/', secure: true, httpOnly: true, sameSite: 'lax', storeId: '0', hostOnly: false, session: false, value: 'x', ...cookie },
+      cookie: {
+        path: '/',
+        secure: true,
+        httpOnly: true,
+        sameSite: 'lax',
+        storeId: '0',
+        hostOnly: false,
+        session: false,
+        value: 'x',
+        ...cookie,
+      },
     });
-    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => {
+      setTimeout(r, 0);
+    });
   };
   return { set, fire };
 }
@@ -54,26 +78,42 @@ describe('session keeper', () => {
 
   it('does not add a domain attribute for host-only cookies', async () => {
     const { set, fire } = setup();
-    await fire({ name: 'uid', domain: 'www.superbuy.com', hostOnly: true, session: true });
+    await fire({
+      name: 'uid',
+      domain: 'www.superbuy.com',
+      hostOnly: true,
+      session: true,
+    });
     expect(set.mock.calls[0][0].domain).toBeUndefined();
     expect(set.mock.calls[0][0].url).toBe('https://www.superbuy.com/');
   });
 
   it('extends a cookie that is about to expire', async () => {
     const { set, fire } = setup();
-    await fire({ name: 'sb_token', domain: '.superbuy.com', expirationDate: now() + 2 * DAY });
+    await fire({
+      name: 'sb_token',
+      domain: '.superbuy.com',
+      expirationDate: now() + 2 * DAY,
+    });
     expect(set).toHaveBeenCalledTimes(1);
   });
 
   it('does not loop on cookies it already extended', async () => {
     const { set, fire } = setup();
-    await fire({ name: 'sb_token', domain: '.superbuy.com', expirationDate: now() + 180 * DAY });
+    await fire({
+      name: 'sb_token',
+      domain: '.superbuy.com',
+      expirationDate: now() + 180 * DAY,
+    });
     expect(set).not.toHaveBeenCalled();
   });
 
   it('never resurrects a deleted cookie (logout keeps working)', async () => {
     const { set, fire } = setup();
-    await fire({ name: 'sb_token', domain: '.superbuy.com', session: true }, true);
+    await fire(
+      { name: 'sb_token', domain: '.superbuy.com', session: true },
+      true
+    );
     expect(set).not.toHaveBeenCalled();
   });
 
@@ -90,5 +130,39 @@ describe('session keeper', () => {
     const { set, fire } = setup({ sbKeepLogin: false });
     await fire({ name: 'sb_token', domain: '.superbuy.com', session: true });
     expect(set).not.toHaveBeenCalled();
+  });
+
+  it('"Save session now" (force) re-saves login cookies that are already long-lived', async () => {
+    const { set } = setup();
+    const base = {
+      path: '/',
+      secure: true,
+      httpOnly: true,
+      sameSite: 'lax',
+      storeId: '0',
+      hostOnly: false,
+      session: false,
+      value: 'x',
+    };
+    (chrome.cookies.getAll as jest.Mock).mockResolvedValue([
+      {
+        ...base,
+        name: 'sb_token',
+        domain: '.superbuy.com',
+        expirationDate: now() + 110 * DAY,
+      },
+      {
+        ...base,
+        name: '_ga',
+        domain: '.superbuy.com',
+        expirationDate: now() + 110 * DAY,
+      },
+    ]);
+    set.mockClear();
+    expect(await persistAllSuperbuyCookies()).toBe(0); // automatic sweep: nothing due yet
+    expect(await persistAllSuperbuyCookies(true)).toBe(1); // manual: login cookie refreshed, analytics skipped
+    expect(set.mock.calls[0][0].expirationDate).toBeGreaterThan(
+      now() + 170 * DAY
+    );
   });
 });

@@ -741,3 +741,25 @@ body {
   color: var(--warn);
   border-color: transparent;
 }
+
+/* Update banner (src/components/Updates.tsx) */
+.alm-update {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.alm-update-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.alm-update-hint {
+  margin-top: 6px;
+  font-size: 11px;
+  opacity: 0.75;
+}

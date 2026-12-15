@@ -12,6 +12,11 @@ echo ""
 #######################################
 cp -r public build
 
+# Auto-update helper (native messaging host + its installer) at the extension root
+cp -R updater build/
+cp "Install Auto-Update.command" "Install Auto-Update (Windows).bat" build/
+chmod +x build/updater/host.sh "build/Install Auto-Update.command"
+
 #######################################
 # Copy the manifest file
 # TODO: Manifest V2 is a firefox

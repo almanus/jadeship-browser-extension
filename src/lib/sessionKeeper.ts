@@ -20,11 +20,15 @@
 
 export const SESSION_ALARM = 'almanus-superbuy-keepalive';
 const COOKIE_DOMAIN = 'superbuy.com';
-const KEEPALIVE_URLS = ['https://www.superbuy.com/en', 'https://www.superbuy.com/'];
+const KEEPALIVE_URLS = [
+  'https://www.superbuy.com/en',
+  'https://www.superbuy.com/',
+];
 const PERSIST_SECONDS = 180 * 24 * 60 * 60; // 180 days (browsers cap at 400)
 const REFRESH_BELOW_SECONDS = 60 * 24 * 60 * 60; // re-extend once <60 days remain
 /** Analytics / ad / chat-widget cookies: never extended, they aren't part of the login. */
-const IGNORED = /^(_ga|_gid|_gat|_gcl|_fbp|_fbc|_ttp|_tt_|ttcsid|_rdt|_TDID|intercom|__obref|__cf|cf_|_clck|_clsk|_hj|_uet|mp_|ajs_|amplitude|18ef|turingToken)/i;
+const IGNORED =
+  /^(_ga|_gid|_gat|_gcl|_fbp|_fbc|_ttp|_tt_|ttcsid|_rdt|_TDID|intercom|__obref|__cf|cf_|_clck|_clsk|_hj|_uet|mp_|ajs_|amplitude|18ef|turingToken)/i;
 
 export type SessionStatus = {
   enabled: boolean;
@@ -33,7 +37,12 @@ export type SessionStatus = {
   lastSeenLoggedIn: number | null;
   lastPing: number | null;
   lastPingOk: boolean | null;
-  cookies: { name: string; httpOnly: boolean; persistent: boolean; expires: number | null }[];
+  cookies: {
+    name: string;
+    httpOnly: boolean;
+    persistent: boolean;
+    expires: number | null;
+  }[];
   nextExpiry: number | null;
 };
 
@@ -64,16 +73,17 @@ function isOurs(c: chrome.cookies.Cookie) {
   return d === COOKIE_DOMAIN || d.endsWith(`.${COOKIE_DOMAIN}`);
 }
 
-function shouldExtend(c: chrome.cookies.Cookie) {
+function shouldExtend(c: chrome.cookies.Cookie, force = false) {
   if (!isOurs(c) || IGNORED.test(c.name)) return false;
-  if (c.session) return true;
+  if (c.session || force) return true;
   const remaining = (c.expirationDate ?? 0) - Date.now() / 1000;
   return remaining < REFRESH_BELOW_SECONDS;
 }
 
-/** Re-saves one cookie with a long expiry, keeping every other attribute identical. */
-async function persistCookie(c: chrome.cookies.Cookie) {
-  if (!shouldExtend(c)) return false;
+/** Re-saves one cookie with a long expiry, keeping every other attribute identical.
+ *  force: re-save even if it still has plenty of time left (manual "Save session now"). */
+async function persistCookie(c: chrome.cookies.Cookie, force = false) {
+  if (!shouldExtend(c, force)) return false;
   const details: chrome.cookies.SetDetails = {
     url: cookieUrl(c),
     name: c.name,
@@ -90,7 +100,11 @@ async function persistCookie(c: chrome.cookies.Cookie) {
   return new Promise<boolean>((resolve) => {
     chrome.cookies.set(details, (res) => {
       if (chrome.runtime.lastError) {
-        console.debug('[almanus] cookie persist failed', c.name, chrome.runtime.lastError.message);
+        console.debug(
+          '[almanus] cookie persist failed',
+          c.name,
+          chrome.runtime.lastError.message
+        );
         resolve(false);
       } else {
         resolve(!!res);
@@ -99,17 +113,19 @@ async function persistCookie(c: chrome.cookies.Cookie) {
   });
 }
 
-/** Sweeps every Superbuy cookie once. Returns how many were extended. */
-export async function persistAllSuperbuyCookies(): Promise<number> {
+/** Sweeps every Superbuy cookie once. Returns how many were extended.
+ *  Without force, cookies with more than 60 days left are skipped (already safe). */
+export async function persistAllSuperbuyCookies(
+  force = false
+): Promise<number> {
   const { sbKeepLogin } = await getKeeperSettings();
   if (!sbKeepLogin) return 0;
   const cookies = await chrome.cookies.getAll({ domain: COOKIE_DOMAIN });
-  let n = 0;
-  for (const c of cookies) {
-    // eslint-disable-next-line no-await-in-loop
-    if (await persistCookie(c)) n += 1;
-  }
-  return n;
+  // One at a time, so chrome.cookies.set calls don't race each other.
+  return cookies.reduce<Promise<number>>(
+    async (n, c) => (await n) + ((await persistCookie(c, force)) ? 1 : 0),
+    Promise.resolve(0)
+  );
 }
 
 /** Background request that makes Superbuy's server refresh a sliding session. */
@@ -118,21 +134,24 @@ export async function pingSuperbuy(): Promise<boolean> {
   if (!sbKeepAlive || !sbKeepLogin) return false;
   const { sbLoggedIn } = await storageGet({ sbLoggedIn: false });
   if (!sbLoggedIn) return false; // only ping when we know you are logged in
-  let ok = false;
-  for (const url of KEEPALIVE_URLS) {
-    try {
-      // eslint-disable-next-line no-await-in-loop
-      const res = await fetch(url, {
-        credentials: 'include',
-        cache: 'no-store',
-        headers: { Accept: 'text/html' },
-      });
-      ok = res.ok;
-      if (ok) break;
-    } catch (e) {
-      console.debug('[almanus] keepalive failed', e);
-    }
-  }
+  // Try each URL in turn until one answers.
+  const ok = await KEEPALIVE_URLS.reduce<Promise<boolean>>(
+    async (prev, url) => {
+      if (await prev) return true;
+      try {
+        const res = await fetch(url, {
+          credentials: 'include',
+          cache: 'no-store',
+          headers: { Accept: 'text/html' },
+        });
+        return res.ok;
+      } catch (e) {
+        console.debug('[almanus] keepalive failed', e);
+        return false;
+      }
+    },
+    Promise.resolve(false)
+  );
   await storageSet({ sbLastPing: Date.now(), sbLastPingOk: ok });
   await persistAllSuperbuyCookies(); // pick up anything the ping refreshed
   return ok;
@@ -172,7 +191,8 @@ export async function getSessionStatus(): Promise<SessionStatus> {
 
 /** Wires every listener. Call once from the service worker / background page. */
 export function startSessionKeeper() {
-  if (typeof chrome === 'undefined' || !chrome.cookies || !chrome.alarms) return;
+  if (typeof chrome === 'undefined' || !chrome.cookies || !chrome.alarms)
+    return;
 
   // 1. Every time Superbuy sets a cookie, immediately make it persistent.
   chrome.cookies.onChanged.addListener(async (info) => {
@@ -187,13 +207,20 @@ export function startSessionKeeper() {
   chrome.runtime.onStartup.addListener(sweep);
   chrome.runtime.onInstalled.addListener(() => {
     sweep();
-    chrome.alarms.create(SESSION_ALARM, { delayInMinutes: 1, periodInMinutes: 20 });
+    chrome.alarms.create(SESSION_ALARM, {
+      delayInMinutes: 1,
+      periodInMinutes: 20,
+    });
   });
   sweep();
 
   // 3. Keep-alive heartbeat (alarms survive service worker sleep and fire after the laptop wakes).
   chrome.alarms.get(SESSION_ALARM, (a) => {
-    if (!a) chrome.alarms.create(SESSION_ALARM, { delayInMinutes: 1, periodInMinutes: 20 });
+    if (!a)
+      chrome.alarms.create(SESSION_ALARM, {
+        delayInMinutes: 1,
+        periodInMinutes: 20,
+      });
   });
   chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === SESSION_ALARM) pingSuperbuy();
@@ -212,7 +239,9 @@ export function startSessionKeeper() {
     }
     if (msg.type === 'sb:wake') {
       // Tab came back after a long idle: refresh cookies + ping the server.
-      persistAllSuperbuyCookies().then(() => pingSuperbuy()).then((ok) => sendResponse({ ok }));
+      persistAllSuperbuyCookies()
+        .then(() => pingSuperbuy())
+        .then((ok) => sendResponse({ ok }));
       return true;
     }
     if (msg.type === 'sb:status') {
@@ -220,7 +249,9 @@ export function startSessionKeeper() {
       return true;
     }
     if (msg.type === 'sb:persistNow') {
-      persistAllSuperbuyCookies().then((n) => sendResponse({ ok: true, extended: n }));
+      persistAllSuperbuyCookies(!!msg.force).then((n) =>
+        sendResponse({ ok: true, extended: n })
+      );
       return true;
     }
     if (msg.type === 'sb:pingNow') {

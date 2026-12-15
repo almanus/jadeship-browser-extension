@@ -19,9 +19,23 @@
 
 ### From a release (recommended)
 
-1. Download `almanus_extension_v2.2.zip` from the [Releases](../../releases) page and unzip it.
+1. Download `chromium.zip` from the [Releases](../../releases) page and unzip it.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick
    the unzipped folder.
+
+### Updates
+
+The popup shows a banner when a newer release is out (checked on browser start, every 6 hours
+and when you open the popup); **Settings → Updates** shows your version and a *Check now* button.
+
+For **one-click and automatic updates**, double-click once in the extension folder:
+**`Install Auto-Update (Windows).bat`** on Windows, or **`Install Auto-Update.command`** on a Mac
+(if macOS blocks it: right-click → Open). Then reload the extension in `chrome://extensions`.
+It registers a small helper (`updater/`) with Chrome, Edge, Brave and Chromium (Mac: also Arc,
+Vivaldi, Opera); no admin rights needed. The helper only downloads this repo's own
+`chromium.zip` release, copies it over the extension folder and reloads the extension. Don't move
+the folder afterwards, or run the installer again. Remove it with `-Uninstall` (Windows) or
+`--uninstall` (Mac).
 
 ### Build from source
 
