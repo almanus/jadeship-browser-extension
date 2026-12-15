@@ -763,3 +763,11 @@ body {
   font-size: 11px;
   opacity: 0.75;
 }
+.alm-update-steps {
+  margin: 8px 0 0 18px;
+  padding: 0;
+  font-size: 12px;
+}
+.alm-update-steps li {
+  margin: 2px 0;
+}

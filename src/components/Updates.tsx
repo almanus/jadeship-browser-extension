@@ -1,42 +1,63 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
 import type { UpdateStatus } from '../lib/updater';
-import { Card, openTab, Row, send, timeAgo } from './ui';
-
-type Busy = null | 'check' | 'apply';
+import { Card, openTab, send, timeAgo } from './ui';
 
 function useUpdates() {
   const [st, setSt] = useState<UpdateStatus | null>(null);
-  const [busy, setBusy] = useState<Busy>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
 
-  const run = useCallback(
-    async (type: string, extra: object = {}, b: Busy = null) => {
-      setBusy(b);
-      const r = await send<UpdateStatus & { ok?: boolean; error?: string }>({
-        type,
-        ...extra,
-      });
-      setBusy(null);
-      if (type === 'upd:apply') {
-        if (r?.ok) setError(null);
-        else setError(r?.error || 'Update failed');
-        return;
-      }
-      if (r && 'current' in r) setSt(r);
-    },
-    []
-  );
+  const run = useCallback(async (type: string) => {
+    if (type === 'upd:check') setChecking(true);
+    const r = await send<UpdateStatus>({ type });
+    if (type === 'upd:check') setChecking(false);
+    if (r && 'current' in r) setSt(r);
+  }, []);
 
-  return { st, busy, error, run };
+  return { st, checking, run };
 }
 
-/** Shared across the popup: one check per popup open. */
+/** Shared across the popup: one GitHub check per popup open. */
 let checkedThisOpen = false;
+
+const Steps = ({ st, run }: { st: UpdateStatus; run: (t: string) => void }) => (
+  <>
+    <ol className="alm-update-steps">
+      <li>
+        Download <b>chromium.zip</b>
+      </li>
+      <li>
+        Unzip it and copy the files into your extension folder (replace the old
+        ones)
+      </li>
+      <li>Done: the extension notices the new files and reloads itself</li>
+    </ol>
+    <div className="alm-update-actions">
+      <button
+        className="alm-btn sm primary"
+        onClick={() => openTab(st.zipUrl || st.page!)}
+      >
+        Download
+      </button>
+      <button
+        className="alm-btn sm"
+        onClick={() => run('upd:reloadNow')}
+        title="If it doesn’t reload by itself"
+      >
+        Reload now
+      </button>
+      {st.page && (
+        <button className="alm-btn sm" onClick={() => openTab(st.page!)}>
+          Details
+        </button>
+      )}
+    </div>
+  </>
+);
 
 /** Banner at the top of the popup when an update is out or was just installed. */
 export const UpdateBanner = () => {
-  const { st, busy, error, run } = useUpdates();
+  const { st, run } = useUpdates();
 
   useEffect(() => {
     run('upd:status').then(() => {
@@ -47,11 +68,15 @@ export const UpdateBanner = () => {
     });
   }, [run]);
 
+  // While an update is pending, watch for the unzipped files and reload into them.
+  const pending = !!st?.available;
+  useEffect(() => {
+    if (!pending) return undefined;
+    const t = window.setInterval(() => send({ type: 'upd:diskCheck' }), 2000);
+    return () => window.clearInterval(t);
+  }, [pending]);
+
   if (!st) return null;
-  if (busy === 'apply')
-    return (
-      <div className="alm-update">Updating… the extension will reload.</div>
-    );
 
   if (st.justUpdated) {
     return (
@@ -73,47 +98,25 @@ export const UpdateBanner = () => {
     );
   }
 
-  if (!st.available) return null;
+  if (!st.available || st.snoozedNow) return null;
   return (
     <div className="alm-update">
       <div>
         <b>Update available: {st.latest}</b> (you have {st.current})
       </div>
+      <Steps st={st} run={run} />
       <div className="alm-update-actions">
-        {st.helper ? (
-          <button
-            className="alm-btn sm primary"
-            onClick={() => run('upd:apply', {}, 'apply')}
-          >
-            Update now
-          </button>
-        ) : (
-          <button
-            className="alm-btn sm primary"
-            onClick={() => openTab(st.zipUrl || st.page!)}
-          >
-            Download
-          </button>
-        )}
-        <button className="alm-btn sm" onClick={() => openTab(st.page!)}>
-          Details
+        <button className="alm-btn sm" onClick={() => run('upd:snooze')}>
+          Remind me tomorrow
         </button>
       </div>
-      {!st.helper && (
-        <div className="alm-update-hint">
-          For one-click and automatic updates, double-click{' '}
-          <b>Install Auto-Update (Windows).bat</b> (Windows) or{' '}
-          <b>Install Auto-Update.command</b> (Mac) in the extension folder once.
-        </div>
-      )}
-      {error && <div className="alm-update-hint">Error: {error}</div>}
     </div>
   );
 };
 
 /** "Updates" card for the Settings tab. */
 export const UpdatesCard = () => {
-  const { st, busy, error, run } = useUpdates();
+  const { st, checking, run } = useUpdates();
 
   useEffect(() => {
     run('upd:status');
@@ -130,10 +133,10 @@ export const UpdatesCard = () => {
       right={
         <button
           className="alm-btn sm"
-          disabled={!!busy}
-          onClick={() => run('upd:check', {}, 'check')}
+          disabled={checking}
+          onClick={() => run('upd:check')}
         >
-          {busy === 'check' ? 'Checking…' : 'Check now'}
+          {checking ? 'Checking…' : 'Check now'}
         </button>
       }
     >
@@ -142,34 +145,12 @@ export const UpdatesCard = () => {
         {timeAgo(st.checkedAt ?? null)}
         {st.error && !st.available ? ` (${st.error})` : ''}
       </div>
-      {st.available && st.helper && (
-        <button
-          className="alm-btn"
-          disabled={!!busy}
-          onClick={() => run('upd:apply', {}, 'apply')}
-        >
-          {busy === 'apply' ? 'Updating…' : `Update to ${st.latest}`}
-        </button>
-      )}
-      {st.helper ? (
-        <Row
-          title="Install updates automatically"
-          sub={`Auto-update helper is installed (${
-            st.helperMode === 'git' ? 'git pull' : 'downloads the release zip'
-          }). New versions install and reload by themselves.`}
-          checked={st.auto}
-          onChange={() => run('upd:setAuto', { value: !st.auto })}
-        />
-      ) : (
-        <div className="alm-note">
-          One-click and automatic updates need a small helper: double-click{' '}
-          <b>Install Auto-Update (Windows).bat</b> (Windows) or{' '}
-          <b>Install Auto-Update.command</b> (Mac) in the extension folder once,
-          then reload the extension. Without it you get a banner and a download
-          link when a new version is out.
-        </div>
-      )}
-      {error && <div className="alm-note">Error: {error}</div>}
+      {st.available && <Steps st={st} run={run} />}
+      <div className="alm-note">
+        Chrome only installs updates by itself for Chrome Web Store extensions.
+        This one checks GitHub, tells you when there’s a new version, and
+        reloads itself once you’ve copied in the new files.
+      </div>
     </Card>
   );
 };

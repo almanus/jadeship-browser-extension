@@ -29,10 +29,10 @@ describe('updater', () => {
     expect(repoFromHomepage((manifest as any).homepage_url)).toEqual({
       owner: 'almanus',
       repo: 'jadeship-browser-extension',
-      host: 'com.almanus.jadeship_browser_extension',
     });
     expect(manifest.permissions).toEqual(
-      expect.arrayContaining(['nativeMessaging', 'notifications'])
+      expect.arrayContaining(['notifications', 'alarms'])
     );
+    expect(manifest.permissions).not.toContain('nativeMessaging');
   });
 });

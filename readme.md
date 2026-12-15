@@ -25,17 +25,12 @@
 
 ### Updates
 
-The popup shows a banner when a newer release is out (checked on browser start, every 6 hours
-and when you open the popup); **Settings → Updates** shows your version and a *Check now* button.
-
-For **one-click and automatic updates**, double-click once in the extension folder:
-**`Install Auto-Update (Windows).bat`** on Windows, or **`Install Auto-Update.command`** on a Mac
-(if macOS blocks it: right-click → Open). Then reload the extension in `chrome://extensions`.
-It registers a small helper (`updater/`) with Chrome, Edge, Brave and Chromium (Mac: also Arc, Thorium,
-Vivaldi, Opera); no admin rights needed. The helper only downloads this repo's own
-`chromium.zip` release, copies it over the extension folder and reloads the extension. Don't move
-the folder afterwards, or run the installer again. Remove it with `-Uninstall` (Windows) or
-`--uninstall` (Mac).
+The popup shows a banner when a newer GitHub release is out (checked on browser start, every 6
+hours and when you open the popup), and you get one notification. Download `chromium.zip`, unzip
+it and copy the files over your extension folder: the extension notices the new files and reloads
+itself. **Settings → Updates** shows your version and a *Check now* button. (Chrome only installs
+updates fully automatically for Chrome Web Store extensions; extensions loaded with *Load
+unpacked* can't replace their own files.)
 
 ### Build from source
 
