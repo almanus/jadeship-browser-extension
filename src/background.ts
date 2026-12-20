@@ -7,6 +7,19 @@ import { startTranslatorProxy } from './lib/translatorProxy';
 import { startUpdater } from './lib/updater';
 
 /**
+ * Path of the redirect script inside the installed extension. A dev load of
+ * the repo root serves it from build/js/, the release zip from js/. Follow the
+ * service worker's own location so both work.
+ */
+function redirectScriptPath(): string {
+  const worker =
+    (chrome.runtime.getManifest().background as { service_worker?: string })
+      ?.service_worker ?? '';
+  const dir = worker.replace(/^\.\//, '').replace(/[^/]*$/, '');
+  return `${dir || 'js/'}redirect.js`;
+}
+
+/**
  * Adds a listener to listen for redirect events.
  */
 function addRedirectListener(isChrome: boolean) {
@@ -16,10 +29,15 @@ function addRedirectListener(isChrome: boolean) {
       if (!changeInfo.url) return;
       const url = new URL(changeInfo.url);
       if (redirectListenerUrls.some((x) => url.host.endsWith(x.hostSuffix))) {
-        chrome.scripting.executeScript({
-          target: { tabId, allFrames: true },
-          files: ['build/js/redirect.js'],
-        });
+        chrome.scripting
+          .executeScript({
+            target: { tabId, allFrames: true },
+            files: [redirectScriptPath()],
+          })
+          .catch((error) => {
+            // Tab closed, navigated away or a restricted frame: nothing to do.
+            console.debug('[almanus] redirect inject skipped', error);
+          });
       }
     });
   } else {
