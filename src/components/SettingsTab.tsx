@@ -67,6 +67,12 @@ const AgentChip = ({
   </button>
 );
 
+const YUPOO_DARK: [Settings['ypDark'], string][] = [
+  ['auto', 'Auto'],
+  ['on', 'On'],
+  ['off', 'Off'],
+];
+
 const SettingsTab = ({ settings, update }: Props) => {
   const [refsOpen, setRefsOpen] = useState(false);
   const [sessionOpen, setSessionOpen] = useState(false);
@@ -223,6 +229,43 @@ const SettingsTab = ({ settings, update }: Props) => {
           title="Keep it pinned while scrolling"
           checked={settings.stickyToolbar}
           onChange={() => update({ stickyToolbar: !settings.stickyToolbar })}
+        />
+      </Card>
+
+      <Card title="Yupoo">
+        <div className="alm-label">Dark mode</div>
+        <div className="alm-chips">
+          {YUPOO_DARK.map(([m, label]) => (
+            <button
+              key={m}
+              className={`alm-chip${(settings.ypDark ?? 'auto') === m ? ' active' : ''}`}
+              onClick={() => update({ ypDark: m })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="alm-note">
+          Auto turns it on at night (8pm to 7am) or when your computer is in
+          dark mode. Press D on any Yupoo store to switch.
+        </div>
+        <Row
+          title="Prices in my currency"
+          sub="Reads prices like 109$, ¥268 or P280 from album titles"
+          checked={settings.ypPrices !== false}
+          onChange={() => update({ ypPrices: settings.ypPrices === false })}
+        />
+        <Row
+          title="Mark albums I've opened"
+          sub="Seen albums fade out; the eye button hides them"
+          checked={settings.ypSeen !== false}
+          onChange={() => update({ ypSeen: settings.ypSeen === false })}
+        />
+        <Row
+          title="Load more albums as I scroll"
+          sub="No more clicking through pages"
+          checked={settings.ypInfinite !== false}
+          onChange={() => update({ ypInfinite: settings.ypInfinite === false })}
         />
       </Card>
 

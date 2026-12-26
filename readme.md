@@ -14,6 +14,8 @@
 - **Translator:** a Taobao / Xianyu content script that translates pages and the DM chat
   (including typing in English and sending Chinese).
 - Extra unit tests for the new modules.
+- **Yupoo:** dark mode (on, off, or auto at night; press D), album prices in your currency,
+  "Seen" marks on albums you opened, more albums load as you scroll, clean album links.
 
 ## Install
 

@@ -22,6 +22,7 @@ module.exports = {
     toolbar: './src/toolbar.ts',
     superbuy_session: './src/superbuy_session.ts',
     sidebar: './src/sidebar.ts',
+    yupoo: './src/yupoo.ts',
   },
   mode: 'production',
   module: {

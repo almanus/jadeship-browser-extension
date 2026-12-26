@@ -31,6 +31,10 @@ export const settingNames: (keyof Settings)[] = [
   'isDefault',
   'customAffiliateRefs',
   'theme',
+  'ypDark',
+  'ypPrices',
+  'ypSeen',
+  'ypInfinite',
 ];
 
 export type Settings = {
@@ -63,6 +67,14 @@ export type Settings = {
   agentsInToolbar: Agent[];
   customAffiliateRefs: Partial<Record<string, string>>;
   theme: 'dark' | 'light';
+  /** Yupoo stores: dark mode ('auto' = at night or when the system is dark) */
+  ypDark: 'auto' | 'on' | 'off';
+  /** Yupoo: show album prices in your currency */
+  ypPrices: boolean;
+  /** Yupoo: mark albums you already opened */
+  ypSeen: boolean;
+  /** Yupoo: load the next page of albums while scrolling */
+  ypInfinite: boolean;
 };
 
 export const defaultSettings: Settings = {
@@ -93,4 +105,8 @@ export const defaultSettings: Settings = {
   agentsInToolbar: ['superbuy', 'oopbuy', 'kakobuy', 'hipobuy'],
   customAffiliateRefs: {},
   theme: 'dark',
+  ypDark: 'auto',
+  ypPrices: true,
+  ypSeen: true,
+  ypInfinite: true,
 };

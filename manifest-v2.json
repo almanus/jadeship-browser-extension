@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Almanus Extension",
-  "version": "2.5.1",
+  "version": "2.6.0",
   "homepage_url": "https://github.com/almanus/jadeship-browser-extension",
   "description": "Taobao, Weidian, 1688 & Xianyu buying companion: agent links, QC photos, sales stats, Reddit mentions, translator, Superbuy login.",
   "icons": {
@@ -11,7 +11,9 @@
     "128": "public/icons/icon-128.png"
   },
   "background": {
-    "scripts": ["build/js/background.js"],
+    "scripts": [
+      "build/js/background.js"
+    ],
     "persistent": true
   },
   "browser_action": {
@@ -25,8 +27,13 @@
   },
   "content_scripts": [
     {
-      "matches": ["*://*.reddit.com/*", "*://*.x.yupoo.com/*"],
-      "js": ["build/js/content_script.js"],
+      "matches": [
+        "*://*.reddit.com/*",
+        "*://*.x.yupoo.com/*"
+      ],
+      "js": [
+        "build/js/content_script.js"
+      ],
       "run_at": "document_end"
     },
     {
@@ -69,7 +76,9 @@
         "*://*.tmall.com/*",
         "*://*.goofish.com/*"
       ],
-      "js": ["build/js/toolbar.js"],
+      "js": [
+        "build/js/toolbar.js"
+      ],
       "run_at": "document_end"
     },
     {
@@ -88,13 +97,19 @@
         "public/translator/content.js",
         "public/translator/chat.js"
       ],
-      "css": ["public/translator/content.css"],
+      "css": [
+        "public/translator/content.css"
+      ],
       "run_at": "document_idle",
       "all_frames": true
     },
     {
-      "matches": ["*://*.superbuy.com/*"],
-      "js": ["build/js/superbuy_session.js"],
+      "matches": [
+        "*://*.superbuy.com/*"
+      ],
+      "js": [
+        "build/js/superbuy_session.js"
+      ],
       "run_at": "document_idle"
     },
     {
@@ -142,8 +157,19 @@
         "*://*.x.yupoo.com/*",
         "*://*.goofish.com/*"
       ],
-      "js": ["build/js/sidebar.js"],
+      "js": [
+        "build/js/sidebar.js"
+      ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.x.yupoo.com/*"
+      ],
+      "js": [
+        "build/js/yupoo.js"
+      ],
+      "run_at": "document_start"
     }
   ],
   "permissions": [
@@ -213,5 +239,7 @@
       "id": "reparchive-browser-extension@ch-webdev.com"
     }
   },
-  "optional_permissions": ["https://*/*"]
+  "optional_permissions": [
+    "https://*/*"
+  ]
 }
